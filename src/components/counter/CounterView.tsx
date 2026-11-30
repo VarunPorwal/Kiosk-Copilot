@@ -88,7 +88,11 @@ export function CounterView() {
     lang: getLanguage(lang).browserSpeech,
     sttLanguage: s.autoDetect ? "auto" : lang,
     onPartial: (text) => {
-      if (confirmModeRef.current) return;
+      if (confirmModeRef.current) {
+        // Close the mic the moment the applicant says yes or no.
+        if (confirmIn(text, applicantLang(useSession.getState()))) void voiceRef.current?.stop();
+        return;
+      }
       const t0 = performance.now();
       const ex = extractIn(text, { allowed, vocabulary: vocab, lang, leadField: useSession.getState().pendingField ?? undefined });
       useSession.getState().applyPartial(ex.fields, text);
@@ -255,6 +259,23 @@ export function CounterView() {
     if (awaitingField) document.querySelector(`[data-field="${awaitingField}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [awaitingField]);
 
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+
+  // Close the mic once every required field is filled and the speaker has paused.
+  const missingCount = s.guard.missing.length;
+  const caption = s.liveCaption;
+  useEffect(() => {
+    if (voice.state !== "listening" || confirmModeRef.current || missingCount > 0) return;
+    const t = setTimeout(() => {
+      if (useSession.getState().guard.missing.length === 0 && !confirmModeRef.current) {
+        void voiceRef.current?.stop();
+        useSession.getState().toast("सब जानकारी भर गई — माइक बंद · All fields filled, mic off", "ok");
+      }
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [missingCount, caption, voice.state]);
+
   // ---------- Aadhaar & family ----------
   const onIdentity = useCallback(
     (id: Parameters<typeof fieldsFromAadhaar>[0], demo: boolean) => {
@@ -400,7 +421,9 @@ export function CounterView() {
         confirmModeRef.current = true;
         useSession.getState().beginUtterance();
         void voice.start();
-        setTimeout(() => confirmModeRef.current && voice.state !== "idle" && void voice.stop(), 5000);
+        setTimeout(() => {
+          if (confirmModeRef.current) void voiceRef.current?.stop();
+        }, 6000);
       }
     });
   }, [reading, lines, voice, s, support.recognition, lang]);
