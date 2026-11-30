@@ -11,6 +11,7 @@ const CARDS = [
   { n: "03", en: "Rejection Guard", hi: "गलती पकड़ो", eg: "Passbook name differs from Aadhaar — one click applies the Aadhaar spelling.", unlocks: "Forms approved the first time", bg: "#cdebdb", dot: "#0f7350", href: "/app" },
   { n: "04", en: "Document Doctor", hi: "दस्तावेज़", eg: "Checks a family's Aadhaar, passbook and certificates against each other and says what to fix first.", unlocks: "Mismatches found before applying", bg: "#f9ecbb", dot: "#a87600", href: "/app/doctor" },
   { n: "05", en: "Read-back & proof", hi: "हाँ, सही है", eg: "The form is read aloud in the applicant's language; their “हाँ” is saved as proof.", unlocks: "The citizen checks what they can't read", bg: "#e7d6ff", dot: "#6b3fd6", href: "/app" },
+  { n: "06", en: "Queue QR pre-fill", hi: "कतार", eg: "People waiting scan the shop QR and speak their details on their own phone — the draft is on the operator's screen before they reach the counter.", unlocks: "Deadline-day queues move faster", bg: "#ffd9c7", dot: "#c4521f", href: "/app/queue" },
 ];
 
 export function ServiceCards() {
