@@ -603,7 +603,7 @@ export function CounterView() {
             {name ? (
               <motion.div key="who" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex min-w-0 items-center gap-2.5 rounded-full border border-line bg-surface py-1 pl-1 pr-4">
                 <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white dark:text-[#121110]">{initials(name)}</span>
-                <span className="truncate text-[14px] font-medium">{name}</span>
+                <span className="font-display truncate text-[21px] leading-none">{name}</span>
                 {age !== null && <span className="text-[13px] text-ink-muted">· {age} yrs</span>}
                 {s.memberId && <span className="rounded-full bg-[color-mix(in_srgb,#8b5cf6_15%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[#7c4ddb] dark:text-[#b69cff]">Returning family</span>}
               </motion.div>
@@ -650,15 +650,15 @@ export function CounterView() {
 
       <div className="flex min-h-0 flex-1">
         {/* Portal pane */}
-        <section className={cn("relative min-w-0 flex-1 p-2 pb-0 sm:p-4 sm:pb-0 lg:block", mobileView === "portal" ? "block" : "hidden")}>
-          <div className="relative h-[calc(100%-88px)] overflow-hidden rounded-[20px] border border-line bg-white shadow-sm">
-            <div className="flex h-9 items-center gap-2 border-b border-[#e6e8ee] bg-[#f7f8fa] px-3">
+        <section className={cn("dotgrid relative min-w-0 flex-1 p-2 pb-0 sm:p-5 sm:pb-0 lg:block", mobileView === "portal" ? "block" : "hidden")}>
+          <div className="relative h-[calc(100%-88px)] overflow-hidden rounded-[28px] border-[1.5px] border-ink bg-white shadow-[0_30px_70px_-30px_rgba(15,19,17,0.45)]">
+            <div className="flex h-10 items-center gap-2 bg-ink px-4">
               <span className="flex gap-1.5">
                 <span className="size-2.5 rounded-full bg-[#f2b8b5]" />
                 <span className="size-2.5 rounded-full bg-[#f5dca4]" />
                 <span className="size-2.5 rounded-full bg-[#b9e3c6]" />
               </span>
-              <span className="mx-auto truncate rounded-md bg-white px-3 py-0.5 font-mono text-[11px] text-[#667085]">jan-seva.practice{recipe.portalPath}</span>
+              <span className="mx-auto truncate rounded-full bg-white/10 px-3 py-0.5 font-mono text-[11px] text-paper/70">practice-portal.demo/{recipe.portalPath.split("/").pop()}</span>
             </div>
             <iframe ref={iframeRef} key={recipe.id} src={`${recipe.portalPath}?embed=1`} title="Practice government portal" className="h-[calc(100%-36px)] w-full" />
             <AnimatePresence>

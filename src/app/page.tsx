@@ -90,33 +90,63 @@ export default function Landing() {
         </div>
       </nav>
 
-      {/* Hero */}
-      <header className="relative pt-14 text-center sm:pt-16">
-        <Eyebrow>
-          <span className="mx-auto">Kiosk Copilot · voice for India&apos;s form counters</span>
-        </Eyebrow>
-        <h1 className="font-display mx-auto mt-5 px-4 text-[60px] sm:text-[104px]">
-          Bolo, form
-          <br />
-          <em>bhar jaayega.</em>
-        </h1>
-        <p className="hindi mt-4 text-[20px] text-ink-muted sm:text-[24px]" style={{ fontFamily: "var(--font-serif)" }}>
-          बोलो, फॉर्म भर जाएगा।
-        </p>
-        <p className="mx-auto mt-6 max-w-[520px] px-5 text-pretty text-[18px] leading-snug">
-          The operator asks. The applicant answers in their own language. Fields fill live, and mistakes are caught <span className="serif-em text-[21px]">before</span> Submit.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3 px-4">
-          <Link href="/app" className="btn-lav h-12 px-6 text-[15px]">
-            Open the counter <ArrowRight size={16} />
-          </Link>
-          <a href="#try" className="inline-flex h-12 items-center rounded-[10px] px-4 text-[15px] font-medium underline decoration-ink/30 underline-offset-[6px] hover:decoration-ink">
-            Try it with your voice
-          </a>
+      {/* Hero — dark India map */}
+      <header id="languages" className="relative mx-2 mt-4 overflow-hidden rounded-[40px] bg-[#0f1311] text-paper sm:mx-4 sm:rounded-[64px]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_60%_at_78%_42%,rgba(3,120,100,0.5),transparent_70%),radial-gradient(40%_40%_at_8%_100%,rgba(235,217,255,0.14),transparent_70%)]" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-6 pb-16 pt-16 sm:pb-24 sm:pt-20 lg:grid-cols-[1.05fr_0.95fr]">
+          <div>
+            <Eyebrow tc="00:00" dark>
+              Voice for India&apos;s form counters
+            </Eyebrow>
+            <h1 className="font-display mt-6 text-[60px] leading-[0.95] sm:text-[96px]">
+              Bolo, form
+              <br />
+              <em className="text-lav">bhar jaayega.</em>
+            </h1>
+            <p className="hindi mt-4 text-[20px] text-paper/60 sm:text-[24px]" style={{ fontFamily: "var(--font-serif)" }}>
+              बोलो, फॉर्म भर जाएगा।
+            </p>
+            <p className="mt-6 max-w-[520px] text-pretty text-[18px] leading-snug text-paper/80">
+              The operator asks. The applicant answers in their own language. Fields fill live, and mistakes are caught <span className="serif-em text-[21px] text-paper">before</span> Submit.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href="/app" className="btn-lav h-12 px-6 text-[15px]">
+                Open the counter <ArrowRight size={16} />
+              </Link>
+              <a href="#try" className="inline-flex h-12 items-center rounded-[10px] px-4 text-[15px] font-medium text-paper underline decoration-paper/30 underline-offset-[6px] hover:decoration-paper">
+                Try it with your voice
+              </a>
+            </div>
+            <div className="mt-10 grid grid-cols-3 divide-x divide-paper/15 border-t border-paper/15 pt-6">
+              {[
+                ["Languages", "11 + Hinglish"],
+                ["Field order", "Any order"],
+                ["API keys", "Not required"],
+              ].map(([k, v]) => (
+                <div key={k} className="px-4 first:pl-0">
+                  <p className="tc text-[10px] text-paper/50">{k}</p>
+                  <p className="mt-1 text-[16px] font-semibold sm:text-[18px]">{v}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <IndiaMap />
+            <p className="tc mt-4 text-center text-[9.5px] text-paper/35">Illustrative map · 11 supported languages</p>
+          </div>
         </div>
-        <p className="mt-4 px-4 text-[13px] text-ink-muted">Runs in the browser · 11 Indian languages · a human always submits</p>
-        <Ribbon />
       </header>
+
+      {/* The counter conversation, as a ribbon */}
+      <section className="relative pt-16 text-center sm:pt-20">
+        <Eyebrow>
+          <span className="mx-auto">What the counter hears</span>
+        </Eyebrow>
+        <h2 className="font-display mx-auto mt-4 px-4 text-[40px] sm:text-[64px]">
+          Messy speech in. <em>Clean form out.</em>
+        </h2>
+        <Ribbon />
+      </section>
 
       {/* Ticker */}
       <div className="-mt-2 border-y-[1.5px] border-ink bg-lav py-3.5">
@@ -152,44 +182,6 @@ export default function Landing() {
           <Reveal>
             <HeroDemo />
           </Reveal>
-        </div>
-      </section>
-
-      {/* India map — dark band */}
-      <section id="languages" className="relative mx-2 overflow-hidden rounded-[40px] bg-[#0f1311] text-paper sm:mx-4 sm:rounded-[64px]">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(50%_55%_at_75%_40%,rgba(3,120,100,0.45),transparent_70%),radial-gradient(40%_40%_at_10%_100%,rgba(235,217,255,0.12),transparent_70%)]" />
-        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[1fr_0.9fr]">
-          <div>
-            <Eyebrow tc="00:21" dark>
-              Languages
-            </Eyebrow>
-            <h2 className="mt-6 text-[44px] font-semibold leading-[0.98] tracking-[-0.045em] sm:text-[68px]">
-              India fills forms
-              <br />
-              <em className="font-display text-[1.08em] font-normal tracking-[-0.02em] text-lav">in 11 languages.</em>
-            </h2>
-            <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-paper/70">
-              Hindi, Tamil, Bengali and eight more — mixed with English, detected automatically. The applicant speaks the way they speak; the form gets clean English.
-            </p>
-            <div className="mt-10 grid grid-cols-3 divide-x divide-paper/15 border-t border-paper/15 pt-6">
-              {[
-                ["Languages", "11 + Hinglish"],
-                ["Field order", "Any order"],
-                ["API keys", "Not required"],
-              ].map(([k, v]) => (
-                <div key={k} className="px-4 first:pl-0">
-                  <p className="tc text-[10px] text-paper/50">{k}</p>
-                  <p className="mt-1 text-[16px] font-semibold sm:text-[18px]">{v}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <IndiaMap />
-            <p className="tc mt-4 text-center text-[9.5px] text-paper/35">
-              Illustrative map · 11 supported languages
-            </p>
-          </div>
         </div>
       </section>
 

@@ -48,13 +48,13 @@ export function CopilotPill({
       aria-pressed={listening}
       className={cn(
         "group relative flex h-14 items-center gap-3 overflow-hidden rounded-full border pl-2 pr-5 shadow-float outline-none",
-        listening ? "border-voice/40 bg-surface" : "border-line-strong bg-surface hover:border-ink-faint",
+        "border-ink bg-ink text-paper hover:shadow-[0_12px_40px_-12px_rgba(107,63,214,0.55)]",
         mode === "idle" && "kc-breathe",
         className,
       )}
     >
       {/* Mic orb */}
-      <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-full transition-colors", listening ? "bg-voice text-white" : mode === "done" ? "bg-ok text-white" : "bg-ink text-paper")}>
+      <span className={cn("relative grid size-10 shrink-0 place-items-center rounded-full transition-colors", listening ? "bg-voice text-white" : mode === "done" ? "bg-ok text-white" : "bg-lav text-ink")}>
         {listening && <motion.span className="absolute inset-0 rounded-full bg-voice" animate={{ scale: [1, 1.5], opacity: [0.35, 0] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeOut" }} />}
         <AnimatePresence mode="wait" initial={false}>
           <motion.span key={mode === "done" ? "check" : listening ? "stop" : "mic"} initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.5, opacity: 0 }} transition={{ duration: 0.14 }} className="relative">
