@@ -67,3 +67,11 @@ Live tracker of what is built and what remains. Updated with every push.
 | Live deployment (Vercel / Render) | ⬜ | |
 | README with screenshots | ✅ | |
 | Demo video, pitch deck | ⬜ | Later, per plan |
+
+## Next stage (after the hackathon)
+
+| Item | Plan |
+| --- | --- |
+| Extension = the full copilot on the real portal | Voice capture, live fields, Rejection Guard, read-back and fill all run in Chrome's side panel on the government site's own tab. |
+| App = everything around it | Aadhaar QR, family vault, Document Doctor, tracker, queue, console and settings stay in the web app. |
+| MVP for the demo | Current build: voice flow in the counter tab with the practice portal; the extension fills other tabs from the synced applicant. |
