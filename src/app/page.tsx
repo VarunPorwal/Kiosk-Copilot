@@ -3,7 +3,6 @@ import { ArrowRight, Check, Code, Fingerprint, Languages, Lock, ShieldCheck, Use
 import { Logo } from "@/components/Logo";
 import { HeroDemo } from "@/components/landing/HeroDemo";
 import { GuardMoment, MessyToClean, ReadbackMoment, SpeedBars } from "@/components/landing/Moments";
-import { PhotoPanel } from "@/components/landing/PhotoPanel";
 import { Reveal } from "@/components/landing/Reveal";
 
 const REPO = "https://github.com/VarunPorwal/kiosk-copilot";
@@ -103,16 +102,6 @@ export default function Landing() {
           <HeroDemo />
         </div>
       </section>
-
-      {/* The counter, real photo */}
-      <Section className="pt-8 sm:pt-12">
-        <Reveal>
-          <Headline eyebrow="Where it happens" hi="हर आवेदन एक" em="काउंटर से शुरू होता है।" en="Most Indians who apply for a pension, scholarship or certificate never touch the portal. An operator at a counter like this types it for them — in English, from dictation in a dialect." />
-        </Reveal>
-        <Reveal className="mt-14">
-          <PhotoPanel />
-        </Reveal>
-      </Section>
 
       {/* Problem in numbers */}
       <Section className="border-t border-line">
