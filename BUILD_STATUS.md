@@ -51,8 +51,8 @@ Live tracker of what is built and what remains. Updated with every push.
 | Photo & signature formatter | ✅ | |
 | Landing page with live hero demo and product moments | ✅ | |
 | Document photo capture in the counter (uses `/api/vision`) | 🟡 | Built; reading needs `ANTHROPIC_API_KEY` |
-| Onboarding (name counter, PIN, mic test) | ⬜ | |
-| PIN lock | ⬜ | |
+| Onboarding (name counter, PIN, mic test) | ✅ | |
+| PIN lock | ✅ | PBKDF2-hashed PIN, locks after 10 min idle |
 | Chrome extension (side panel on real portals) | ⬜ | Post-hackathon |
 | Streaming Sarvam STT over WebSocket | ⬜ | Browser partials already give live fields |
 

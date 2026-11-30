@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Cpu, Download, Mic, Trash2, Volume2, Zap } from "lucide-react";
+import { Cpu, Download, Lock, Mic, Trash2, Volume2, Zap } from "lucide-react";
+import { clearPin, getPrefs, hasPin, setPin, setPrefs } from "@/lib/prefs";
+import { PinPad } from "@/components/app/PinPad";
 import { getProviders, type Providers } from "@/lib/api";
 import { exportAll, wipeAll } from "@/lib/db";
 import { voiceSupport } from "@/lib/voice/useVoice";
@@ -26,9 +28,14 @@ export default function SettingsPage() {
   const [p, setP] = useState<Providers | null>(null);
   const [wipeOpen, setWipeOpen] = useState(false);
   const [support, setSupport] = useState({ recognition: true, mic: true });
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinSet, setPinSet] = useState(false);
+  const [counterName, setCounterName] = useState<string | null>(null);
   useEffect(() => {
     getProviders(true).then(setP);
     setSupport(voiceSupport());
+    setPinSet(hasPin());
+    setCounterName(getPrefs().counterName);
   }, []);
 
   return (
@@ -45,6 +52,33 @@ export default function SettingsPage() {
           </div>
           {p?.capReached && <p className="mt-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px]">Daily limit reached on this server — built-in engines are in use until tomorrow.</p>}
           {!support.recognition && <p className="mt-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px]">This browser has no speech recognition. Use Chrome or Edge for live captions.</p>}
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Counter & lock</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            {counterName !== null && <input
+              defaultValue={counterName}
+              onBlur={(e) => setPrefs({ counterName: e.target.value.trim() })}
+              placeholder="Counter name"
+              className="h-10 w-64 rounded-full border border-line-strong bg-surface px-4 text-[14px] outline-none focus:border-brand"
+            />}
+            <Button onClick={() => setPinOpen(true)}>
+              <Lock size={16} /> {pinSet ? "Change PIN" : "Set a PIN"}
+            </Button>
+            {pinSet && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  clearPin();
+                  setPinSet(false);
+                }}
+              >
+                Remove PIN
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-[12.5px] text-ink-muted">With a PIN, the counter locks after 10 minutes of no activity.</p>
         </section>
 
         <section>
@@ -83,6 +117,16 @@ export default function SettingsPage() {
           Keyboard: <b>Space</b> speak · <b>F</b> fill portal · <b>R</b> read back · <b>A</b> scan Aadhaar · <b>/</b> find family
         </section>
       </div>
+
+      <Dialog open={pinOpen} onOpenChange={setPinOpen} title="Choose a 4-digit PIN" description="Type it on the pad or the keyboard.">
+        <PinPad
+          onComplete={async (pin) => {
+            await setPin(pin);
+            setPinSet(true);
+            setPinOpen(false);
+          }}
+        />
+      </Dialog>
 
       <Dialog open={wipeOpen} onOpenChange={setWipeOpen} title="Delete all data on this PC?" description="Families, applications, vocabulary and history will be permanently removed from this browser.">
         <div className="flex justify-end gap-2">

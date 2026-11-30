@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "e2e": "node tests/e2e/golden-path.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
