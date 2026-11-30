@@ -1,7 +1,7 @@
 "use client";
 import { memo, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Pencil } from "lucide-react";
+import { Mic, Pencil } from "lucide-react";
 import type { FieldDef, FieldValue } from "@/core/types";
 import { ConfidenceRing, SourceChip, SOURCE_META } from "../ui";
 import { cn } from "@/lib/cn";
@@ -80,8 +80,16 @@ export const FieldCard = memo(function FieldCard({
         <span className="hindi truncate text-[12px] text-ink-muted">{def.label.hi}</span>
         <span className="truncate text-[11px] text-ink-faint">{def.label.en}</span>
         {awaiting && (
-          <motion.span initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="hindi inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-voice-soft px-2 py-0.5 text-[11px] font-medium text-voice">
-            <span className="size-1.5 animate-pulse rounded-full bg-voice" /> सुन रहा हूँ
+          <motion.span
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            role="img"
+            aria-label="Listening for this field"
+            title="Listening for this field"
+            className="relative grid size-5 shrink-0 place-items-center rounded-full bg-voice text-white"
+          >
+            <motion.span className="absolute inset-0 rounded-full bg-voice" animate={{ scale: [1, 1.8], opacity: [0.45, 0] }} transition={{ duration: 1.2, repeat: Infinity, ease: "easeOut" }} />
+            <Mic size={11} strokeWidth={2.6} className="relative" />
           </motion.span>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">

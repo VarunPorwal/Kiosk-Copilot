@@ -11,7 +11,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:3000';
   await p.waitForTimeout(2000);
   console.log('extension detected by app:', await p.evaluate(() => document.documentElement.dataset.kcExtension));
   await p.keyboard.press('a'); await p.getByText('Demo card (synthetic)').click(); await p.waitForTimeout(800);
-  await p.getByText('Play a sample Hindi utterance').click(); await p.waitForTimeout(4500);
+  await p.getByText(/counter conversation/).click(); await p.waitForTimeout(12000);
   await p.getByRole('button', { name: /आधार वाली स्पेलिंग/ }).click(); await p.waitForTimeout(400);
   await p.locator('button[title^="Send to the Chrome side panel"]').click(); await p.waitForTimeout(1200);
   const stored = await sw.evaluate(async () => (await chrome.storage.session.get('applicant')).applicant);
