@@ -1,0 +1,116 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { BookOpen, ChartColumn, History, Mic, Moon, QrCode, Settings, Sun, Users, Image as ImageIcon } from "lucide-react";
+import { LogoMark } from "../Logo";
+import { cn } from "@/lib/cn";
+import { useSession } from "@/lib/session";
+import * as Tooltip from "@radix-ui/react-tooltip";
+
+const NAV = [
+  { href: "/app", icon: Mic, label: "Counter", hi: "काउंटर" },
+  { href: "/app/families", icon: Users, label: "Families", hi: "परिवार" },
+  { href: "/app/tracker", icon: History, label: "Tracker", hi: "आवेदन" },
+  { href: "/app/queue", icon: QrCode, label: "Queue", hi: "कतार" },
+  { href: "/app/console", icon: ChartColumn, label: "Business", hi: "कमाई" },
+  { href: "/app/tools/photo", icon: ImageIcon, label: "Photo tool", hi: "फोटो" },
+  { href: "/app/vocabulary", icon: BookOpen, label: "Vocabulary", hi: "शब्द" },
+];
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const t = document.documentElement.dataset.theme;
+    setDark(t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }, []);
+  return (
+    <button
+      aria-label="Toggle theme"
+      className="grid size-10 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink"
+      onClick={() => {
+        const next = dark ? "light" : "dark";
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem("kc-theme", next);
+        } catch {}
+        setDark(!dark);
+      }}
+    >
+      {dark ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
+  );
+}
+
+function Toasts() {
+  const toasts = useSession((s) => s.toasts);
+  const dismiss = useSession((s) => s.dismissToast);
+  return (
+    <div className="pointer-events-none fixed left-1/2 top-[74px] z-[60] flex -translate-x-1/2 flex-col items-center gap-2" aria-live="polite">
+      <AnimatePresence>
+        {toasts.map((t) => (
+          <motion.button
+            key={t.id}
+            layout
+            onClick={() => dismiss(t.id)}
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            className={cn(
+              "pointer-events-auto max-w-sm rounded-2xl border px-4 py-2.5 text-left text-[13px] shadow-float",
+              t.tone === "ok" && "border-ok/30 bg-ok-soft text-ink",
+              t.tone === "warn" && "border-warn/30 bg-warn-soft text-ink",
+              t.tone === "bad" && "border-bad/30 bg-bad-soft text-ink",
+              t.tone === "info" && "border-line bg-surface text-ink",
+            )}
+          >
+            {t.text}
+          </motion.button>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  return (
+    <Tooltip.Provider delayDuration={250}>
+      <div className="flex h-dvh overflow-hidden bg-paper">
+        <nav className="flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-4" aria-label="Main">
+          <Link href="/" className="mb-4" aria-label="Kiosk Copilot home">
+            <LogoMark size={34} />
+          </Link>
+          {NAV.map(({ href, icon: Icon, label, hi }) => {
+            const active = href === "/app" ? path === "/app" : path.startsWith(href);
+            return (
+              <Tooltip.Root key={href}>
+                <Tooltip.Trigger asChild>
+                  <Link href={href} aria-label={label} className={cn("relative grid size-11 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink", active && "text-brand hover:text-brand")}>
+                    {active && <motion.span layoutId="nav-active" className="absolute inset-0 rounded-xl bg-brand-soft" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                    <Icon size={19} className="relative" />
+                  </Link>
+                </Tooltip.Trigger>
+                <Tooltip.Portal>
+                  <Tooltip.Content side="right" sideOffset={8} className="z-50 rounded-lg bg-ink px-2.5 py-1.5 text-[12px] text-paper shadow-float">
+                    {label} · <span className="hindi">{hi}</span>
+                  </Tooltip.Content>
+                </Tooltip.Portal>
+              </Tooltip.Root>
+            );
+          })}
+          <div className="mt-auto flex flex-col items-center gap-1">
+            <ThemeToggle />
+            <Link href="/app/settings" aria-label="Settings" className={cn("grid size-10 place-items-center rounded-xl text-ink-muted hover:bg-surface-2 hover:text-ink", path.startsWith("/app/settings") && "bg-brand-soft text-brand")}>
+              <Settings size={18} />
+            </Link>
+          </div>
+        </nav>
+        <main className="min-w-0 flex-1 overflow-hidden">{children}</main>
+        <Toasts />
+      </div>
+    </Tooltip.Provider>
+  );
+}

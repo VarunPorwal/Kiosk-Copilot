@@ -81,7 +81,7 @@ describe("Rejection Guard", () => {
   });
 
   test("passbook spelling mismatch is caught with an Aadhaar fix", () => {
-    const fields = { ...fm(base), name: { value: "Kamlabai Verma", source: "aadhaar" as const, confidence: 1, updatedAt: 0 } };
+    const fields: FieldMap = { ...fm(base), name: { value: "Kamlabai Verma", source: "aadhaar" as const, confidence: 1, updatedAt: 0 } };
     fields.accountHolderName = { ...fields.accountHolderName, value: "Kamla Bai Verma" };
     const r = runGuard(pension, fields, ["passbook", "ageProof"]);
     const issue = r.issues.find((i) => i.ruleId === "name-passbook-match")!;

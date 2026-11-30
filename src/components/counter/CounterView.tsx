@@ -1,0 +1,727 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
+import { FileCheck2, RotateCcw, ScanLine, Users, Volume2, WandSparkles, Square, Zap } from "lucide-react";
+import { RECIPES, getRecipe } from "@/core/recipes";
+import { allowedFor, extractFields } from "@/core/extractor/hinglish";
+import { fieldsFromAadhaar, plainValues } from "@/core/application";
+import { buildReadback, parseConfirmation } from "@/core/readback";
+import { fillForm } from "@/core/fill/domFill";
+import { ageFrom } from "@/core/rules/guard";
+import type { FieldDef, GuardIssue } from "@/core/types";
+import { useSession } from "@/lib/session";
+import { useVoice, voiceSupport } from "@/lib/voice/useVoice";
+import { prefetchLines, sayOnce, speakLines, type SpeakHandle } from "@/lib/voice/speak";
+import { getProviders, refine, type Providers } from "@/lib/api";
+import { listVocab, logEvent, saveApplication, saveHousehold, saveMember, type Member } from "@/lib/db";
+import { Button, Dialog, Kbd } from "../ui";
+import { CopilotPill, type PillMode } from "./CopilotPill";
+import { FieldCard } from "./FieldCard";
+import { GuardList, VerdictPill } from "./GuardCard";
+import { AadhaarScanner } from "./AadhaarScanner";
+import { FamilyFinder } from "./FamilyFinder";
+import { SubmitSheet } from "./SubmitSheet";
+import { cn } from "@/lib/cn";
+
+const GROUP_TITLES: Record<FieldDef["group"], { hi: string; en: string }> = {
+  personal: { hi: "व्यक्तिगत", en: "Personal" },
+  address: { hi: "पता", en: "Address" },
+  education: { hi: "शिक्षा", en: "Education" },
+  income: { hi: "आय", en: "Income" },
+  bank: { hi: "बैंक", en: "Bank" },
+};
+
+const TAG_TEXT = {
+  "name-found": { hi: "नाम मिला", cls: "bg-brand-soft text-brand" },
+  correction: { hi: "सुधार पकड़ा", cls: "bg-voice-soft text-voice" },
+  "filler-removed": { hi: "फालतू शब्द हटाए", cls: "bg-surface-2 text-ink-muted" },
+  "low-confidence": { hi: "शक है — जाँचें", cls: "bg-warn-soft text-warn" },
+} as const;
+
+/** Scripted utterances for demos without a microphone (synthetic data). */
+const SAMPLES: Record<string, string> = {
+  "old-age-pension":
+    "मेरा मोबाइल नंबर 98270 41563 है, बैंक एसबीआई आष्टा, खाता नंबर 3012 4578 901, IFSC SBIN0030127, पासबुक में नाम कमला बाई वर्मा, साल की आमदनी पच्चीस हज़ार, नहीं नहीं, अट्ठाईस हज़ार",
+  "post-matric-scholarship":
+    "मेरा नाम पूजा यादव है, पिता का नाम रामप्रसाद यादव, ओबीसी, मोबाइल 91790 22831, BA second year, पिछली परीक्षा में 78 प्रतिशत, Government college Sehore, साल की आमदनी एक लाख बीस हज़ार",
+  "income-certificate": "मेरा मोबाइल 98270 41563 है, साल की आमदनी पच्चीस हज़ार, पेंशन के लिए चाहिए",
+};
+
+function initials(name?: string) {
+  return (name ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+}
+
+export function CounterView() {
+  const s = useSession();
+  const recipe = getRecipe(s.recipeId) ?? RECIPES[0];
+  const allowed = useMemo(() => allowedFor(recipe), [recipe]);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [providers, setProviders] = useState<Providers | null>(null);
+  const [vocab, setVocab] = useState<string[]>([]);
+  const [pillMode, setPillMode] = useState<PillMode>("idle");
+  const [doneText, setDoneText] = useState<string>();
+  const [question, setQuestion] = useState<string | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [familyOpen, setFamilyOpen] = useState(false);
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
+  const [submitted, setSubmitted] = useState<{ appNumber: string; seconds: number } | null>(null);
+  const [filling, setFilling] = useState<{ done: number; total: number } | null>(null);
+  const [refining, setRefining] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [lastMs, setLastMs] = useState<number | null>(null);
+  const speakRef = useRef<SpeakHandle | null>(null);
+  const confirmModeRef = useRef(false);
+  const support = useMemo(() => (typeof window === "undefined" ? { recognition: true, mic: true } : voiceSupport()), []);
+
+  useEffect(() => {
+    getProviders().then(setProviders);
+    listVocab().then((v) => setVocab(v.map((x) => x.word)));
+  }, []);
+
+  // ---------- voice ----------
+  const voice = useVoice({
+    onPartial: (text) => {
+      if (confirmModeRef.current) return;
+      const t0 = performance.now();
+      const ex = extractFields(text, { allowed, vocabulary: vocab });
+      useSession.getState().applyPartial(ex.fields, text);
+      setLastMs(Math.round(performance.now() - t0));
+    },
+    onFinal: async (r) => {
+      if (confirmModeRef.current) {
+        confirmModeRef.current = false;
+        const ans = parseConfirmation(r.transcript);
+        if (ans === "yes") {
+          s.setConfirmed(true);
+          setDoneText("पुष्टि हो गई ✓");
+          setPillMode("done");
+          s.toast("Applicant confirmed the read-back", "ok");
+          void logEvent("readback_confirmed");
+        } else if (ans === "no") {
+          setPillMode("idle");
+          setQuestion("कौन सी जानकारी गलत है? बोलकर सुधारिए।");
+          void sayOnce("कौन सी जानकारी गलत है? बोलकर सुधारिए।");
+        } else {
+          setPillMode("idle");
+        }
+        return;
+      }
+      const transcript = r.transcript.trim();
+      if (!transcript) {
+        setPillMode("idle");
+        return;
+      }
+      const ex = extractFields(transcript, { allowed, vocabulary: vocab });
+      const before = Object.keys(useSession.getState().snapshot ?? {}).length;
+      useSession.getState().applyFinal(ex.fields, transcript, ex.tags);
+      void logEvent("utterance", { engine: r.engine, fields: Object.keys(ex.fields).length });
+      const count = Math.max(0, Object.keys(useSession.getState().fields).length - before);
+      setDoneText(count ? `${count} जानकारी भरी` : "समझ गया");
+      setPillMode("done");
+
+      // Refine pass (Claude) in the background — upgrades fields, never blocks.
+      const p = providers ?? (await getProviders());
+      if (p.extract === "claude") {
+        setRefining(true);
+        const known = plainValues(useSession.getState().fields);
+        const res = await refine(transcript, recipe.id, vocab, known);
+        setRefining(false);
+        if (res) {
+          const changed = useSession.getState().applySource(res.fields, "voice");
+          if (res.corrections?.length) {
+            const st = useSession.getState();
+            useSession.setState({ tags: [...st.tags, ...res.corrections.map((c, i) => ({ id: Date.now() + i, tag: { kind: "correction" as const, field: c.key, from: c.from, to: c.to }, at: Date.now() }))].slice(-12) });
+          }
+          if (changed.length) s.toast(`Claude refined ${changed.length} field${changed.length > 1 ? "s" : ""} in ${(res.ms / 1000).toFixed(1)}s`, "info");
+        }
+      }
+      askNext();
+    },
+  });
+
+  /** Streams a scripted utterance through the same pipeline as live speech (for demos without a mic, and tests). */
+  const simulate = useCallback(
+    async (text: string) => {
+      if (voice.state !== "idle") return;
+      useSession.getState().beginUtterance();
+      setPillMode("listening");
+      const words = text.split(" ");
+      for (let i = 1; i <= words.length; i++) {
+        const partial = words.slice(0, i).join(" ");
+        const ex = extractFields(partial, { allowed, vocabulary: vocab });
+        useSession.getState().applyPartial(ex.fields, partial);
+        await new Promise((r) => setTimeout(r, 90));
+      }
+      setPillMode("understanding");
+      await new Promise((r) => setTimeout(r, 250));
+      const ex = extractFields(text, { allowed, vocabulary: vocab });
+      useSession.getState().applyFinal(ex.fields, text, ex.tags);
+      setDoneText(`${Object.keys(ex.fields).length} जानकारी भरी`);
+      setPillMode("done");
+      askNext();
+    },
+    [voice.state, allowed, vocab], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    (window as unknown as { __kc?: unknown }).__kc = { simulate };
+  }, [simulate]);
+
+  const askNext = useCallback(() => {
+    const st = useSession.getState();
+    const next = recipe.fields.find((f) => st.guard.missing.includes(f.key) && f.ask);
+    if (next?.ask) setQuestion(next.ask.hi);
+    else setQuestion(null);
+  }, [recipe]);
+
+  useEffect(() => {
+    if (voice.state === "listening") setPillMode(confirmModeRef.current ? "confirm" : "listening");
+    else if (voice.state === "starting") setPillMode("starting");
+    else if (voice.state === "understanding") setPillMode("understanding");
+    else if (voice.state === "error") setPillMode("error");
+  }, [voice.state]);
+
+  useEffect(() => {
+    if (pillMode !== "done") return;
+    const t = setTimeout(() => setPillMode("idle"), 1400);
+    return () => clearTimeout(t);
+  }, [pillMode]);
+
+  useEffect(() => {
+    if (voice.error) s.toast(voice.error, "bad");
+  }, [voice.error]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const togglePill = useCallback(() => {
+    if (voice.state === "listening") {
+      void voice.stop();
+      return;
+    }
+    if (voice.state !== "idle" && voice.state !== "error") return;
+    speakRef.current?.stop();
+    confirmModeRef.current = false;
+    useSession.getState().beginUtterance();
+    if (!useSession.getState().lastTranscript) void logEvent("intake_started", { recipe: recipe.id });
+    void voice.start();
+  }, [voice, recipe.id]);
+
+  // ---------- Aadhaar & family ----------
+  const onIdentity = useCallback(
+    (id: Parameters<typeof fieldsFromAadhaar>[0], demo: boolean) => {
+      const changed = useSession.getState().applySource(fieldsFromAadhaar(id), "aadhaar");
+      if (!useSession.getState().documents.includes("aadhaar")) useSession.getState().toggleDoc("aadhaar");
+      s.toast(`${demo ? "Demo " : ""}Aadhaar read · ${changed.length} verified fields`, "ok");
+      void logEvent("aadhaar_scanned", { demo });
+      askNext();
+    },
+    [s, askNext],
+  );
+
+  const onPickMember = useCallback(
+    (m: Member) => {
+      const fields = Object.fromEntries(Object.entries(m.fields).map(([k, v]) => [k, { value: v.value, confidence: Math.min(1, v.confidence) }]));
+      useSession.getState().reset();
+      useSession.getState().setRecipe(recipe.id);
+      const changed = useSession.getState().applySource(fields, "profile");
+      useSession.getState().setDocs(Array.from(new Set(["aadhaar", ...m.documents])));
+      useSession.getState().setMember(m.id, m.householdId);
+      setFamilyOpen(false);
+      s.toast(`${m.name}: ${changed.length} fields from family profile`, "ok");
+      void logEvent("profile_used");
+      askNext();
+    },
+    [recipe.id, s, askNext],
+  );
+
+  // ---------- Guard fixes ----------
+  const onFix = useCallback(
+    (i: GuardIssue) => {
+      if (!i.fix) return;
+      useSession.getState().applyPatch(i.fix.patch);
+      void logEvent("guard_fix", { rule: i.ruleId });
+      s.toast("Fixed · " + i.fix.label.en, "ok");
+    },
+    [s],
+  );
+
+  const focusField = useCallback((key: string) => {
+    const el = document.querySelector(`[data-field="${key}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    (el?.querySelector("button") as HTMLButtonElement | null)?.click();
+  }, []);
+
+  // ---------- Read-back ----------
+  const lines = useMemo(() => buildReadback(recipe, s.fields, s.fields.nameHi?.value), [recipe, s.fields]);
+
+  useEffect(() => {
+    // Prefetch read-back audio while the guard is being resolved, so it plays instantly.
+    if (s.guard.verdict === "green") {
+      const t = setTimeout(() => void prefetchLines(lines.map((l) => l.text)), 400);
+      return () => clearTimeout(t);
+    }
+  }, [s.guard.verdict, lines]);
+
+  const startReadback = useCallback(() => {
+    if (reading) {
+      speakRef.current?.stop();
+      setReading(false);
+      s.setReading(null);
+      return;
+    }
+    if (voice.state === "listening") void voice.stop();
+    setReading(true);
+    void logEvent("readback_started");
+    const h = speakLines(
+      lines.map((l) => l.text),
+      (i) => {
+        const key = i >= 0 ? lines[i]?.field : null;
+        useSession.getState().setReading(key && !key.startsWith("_") ? key : null);
+        if (key && !key.startsWith("_")) document.querySelector(`[data-field="${key}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      },
+    );
+    speakRef.current = h;
+    void h.done.then(() => {
+      setReading(false);
+      useSession.getState().setReading(null);
+      if (support.recognition) {
+        confirmModeRef.current = true;
+        useSession.getState().beginUtterance();
+        void voice.start();
+        setTimeout(() => confirmModeRef.current && voice.state !== "idle" && void voice.stop(), 5000);
+      }
+    });
+  }, [reading, lines, voice, s, support.recognition]);
+
+  // ---------- Fill ----------
+  const doFill = useCallback(
+    async (force = false) => {
+      const st = useSession.getState();
+      if (st.guard.verdict === "red" && !force) {
+        setOverrideOpen(true);
+        return;
+      }
+      const doc = iframeRef.current?.contentDocument;
+      if (!doc) return s.toast("Portal is still loading", "warn");
+      const values = plainValues(st.fields);
+      const total = recipe.fields.filter((f) => values[f.key]).length;
+      setFilling({ done: 0, total });
+      const report = await fillForm(doc, recipe, values, {
+        stagger: 55,
+        onField: (key, ok, i) => {
+          const row = doc.querySelector(`[data-field-row="${key}"]`);
+          if (row && ok) {
+            row.classList.remove("kc-sweep");
+            void (row as HTMLElement).offsetWidth;
+            row.classList.add("kc-sweep");
+            row.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+          setFilling({ done: i + 1, total });
+        },
+      });
+      setFilling(null);
+      useSession.getState().setFilled();
+      void logEvent("fill_done", { filled: report.filled.length, failed: report.failed.length });
+      doc.querySelector("[data-human-only]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      (doc.querySelector("#captcha") as HTMLInputElement | null)?.focus();
+      s.toast(`${report.filled.length} fields filled${report.failed.length ? ` · ${report.failed.length} need a hand` : ""} — आपकी बारी: captcha और Submit`, report.failed.length ? "warn" : "ok");
+    },
+    [recipe, s],
+  );
+
+  // Portal tells us when the operator submitted.
+  useEffect(() => {
+    const onMsg = async (e: MessageEvent) => {
+      if (e.origin !== window.location.origin || e.data?.type !== "kc-portal-submitted") return;
+      const st = useSession.getState();
+      const seconds = Math.round((Date.now() - st.startedAt) / 1000);
+      await saveApplication({
+        memberId: st.memberId ?? "",
+        memberName: st.fields.name?.value ?? "Applicant",
+        recipeId: st.recipeId,
+        fields: st.fields,
+        guard: st.guard,
+        overrides: st.overrides,
+        appNumber: e.data.appNumber,
+        status: "submitted",
+        statusHistory: [{ status: "submitted", at: Date.now() }],
+        seconds,
+        createdAt: Date.now(),
+      });
+      void logEvent("submitted", { recipe: st.recipeId, seconds, fee: getRecipe(st.recipeId)?.fee ?? 0, guardFixes: 0, profile: !!st.memberId });
+      setSubmitted({ appNumber: e.data.appNumber, seconds });
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, []);
+
+  const saveFamily = useCallback(async () => {
+    const st = useSession.getState();
+    const f = st.fields;
+    const now = Date.now();
+    let householdId = st.householdId;
+    if (!householdId) {
+      const h = await saveHousehold({
+        label: `${(f.name?.value ?? "").split(" ").slice(-1)[0] || "New"} family`,
+        village: f.village?.value ?? "",
+        district: f.district?.value ?? "",
+        mobile: f.mobile?.value ?? "",
+        consentAt: now,
+        retainUntil: now + 365 * 864e5,
+      });
+      householdId = h.id;
+    }
+    const keep = Object.fromEntries(Object.entries(f).filter(([k]) => !["marks", "purpose"].includes(k)));
+    const m = await saveMember({ id: st.memberId ?? undefined, householdId, relation: "Self", name: f.name?.value ?? "Applicant", nameHi: f.nameHi?.value, fields: keep, documents: st.documents });
+    useSession.getState().setMember(m.id, householdId);
+    void logEvent("profile_saved");
+    s.toast("Family profile saved (encrypted on this PC)", "ok");
+  }, [s]);
+
+  // ---------- keyboard ----------
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement)?.isContentEditable) return;
+      if (document.querySelector("[role=dialog]")) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePill();
+      } else if (e.key === "f" || e.key === "F") void doFill();
+      else if (e.key === "r" || e.key === "R") startReadback();
+      else if (e.key === "/") {
+        e.preventDefault();
+        setFamilyOpen(true);
+      } else if (e.key === "a" || e.key === "A") setScanOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [togglePill, doFill, startReadback]);
+
+  // ---------- derived ----------
+  const groups = useMemo(() => {
+    const order: FieldDef["group"][] = ["personal", "address", "education", "income", "bank"];
+    return order.map((g) => ({ g, fields: recipe.fields.filter((f) => f.group === g) })).filter((x) => x.fields.length);
+  }, [recipe]);
+  const issueByField = useMemo(() => {
+    const m: Record<string, "fail" | "warn"> = {};
+    s.guard.issues.forEach((i) => i.field && (m[i.field] = m[i.field] === "fail" ? "fail" : i.severity));
+    return m;
+  }, [s.guard]);
+  const filledCount = recipe.fields.filter((f) => s.fields[f.key]?.value).length;
+  const name = s.fields.name?.value;
+  const age = ageFrom(s.fields.dob?.value);
+  const recentTags = s.tags.filter((t) => Date.now() - t.at < 8000).slice(-4);
+  const step: "identify" | "speak" | "guard" | "readback" | "fill" | "submit" = !name ? "identify" : s.guard.missing.length ? "speak" : s.guard.verdict === "red" ? "guard" : !s.confirmed ? "readback" : !s.filledAt ? "fill" : "submit";
+  const STEPS = [
+    { id: "identify", hi: "पहचान" },
+    { id: "speak", hi: "बोलें" },
+    { id: "guard", hi: "जाँच" },
+    { id: "readback", hi: "सुनाएँ" },
+    { id: "fill", hi: "भरें" },
+    { id: "submit", hi: "जमा" },
+  ] as const;
+  const stepIdx = STEPS.findIndex((x) => x.id === step);
+
+  return (
+    <div className="flex h-full flex-col">
+      {/* Top bar */}
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface/80 px-4 backdrop-blur">
+        <div className="flex rounded-full border border-line bg-surface-2 p-1" role="tablist" aria-label="Service">
+          {RECIPES.map((r) => (
+            <button
+              key={r.id}
+              role="tab"
+              aria-selected={r.id === recipe.id}
+              onClick={() => s.setRecipe(r.id)}
+              className={cn("relative rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors", r.id === recipe.id ? "text-ink" : "text-ink-muted hover:text-ink")}
+            >
+              {r.id === recipe.id && <motion.span layoutId="svc" className="absolute inset-0 rounded-full bg-surface shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+              <span className="hindi relative">{r.short.hi}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="mx-auto flex min-w-0 items-center gap-2.5">
+          <AnimatePresence mode="wait">
+            {name ? (
+              <motion.div key="who" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex min-w-0 items-center gap-2.5 rounded-full border border-line bg-surface py-1 pl-1 pr-4">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white dark:text-[#121110]">{initials(name)}</span>
+                <span className="truncate text-[14px] font-medium">{name}</span>
+                {age !== null && <span className="text-[13px] text-ink-muted">· {age} yrs</span>}
+                {s.memberId && <span className="rounded-full bg-[color-mix(in_srgb,#8b5cf6_15%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[#7c4ddb] dark:text-[#b69cff]">Returning family</span>}
+              </motion.div>
+            ) : (
+              <motion.span key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="hindi text-[14px] text-ink-muted">
+                नया आवेदक · New applicant
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {providers && (
+            <span title="Engines in use" className="hidden items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-ink-muted lg:inline-flex">
+              <Zap size={12} className={providers.extract === "claude" ? "text-brand" : ""} />
+              {providers.stt === "sarvam" ? "Sarvam" : "Browser"} + {providers.extract === "claude" ? "Claude" : "Rules"}
+              {lastMs !== null && <span className="tabular-nums">· {lastMs}ms</span>}
+            </span>
+          )}
+          <VerdictPill guard={s.guard} />
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="New applicant"
+            onClick={() => {
+              speakRef.current?.stop();
+              s.reset();
+              setQuestion(null);
+              iframeRef.current?.contentWindow?.location.reload();
+            }}
+          >
+            <RotateCcw size={15} /> New
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {/* Portal pane */}
+        <section className="relative min-w-0 flex-1 p-4 pb-0">
+          <div className="relative h-[calc(100%-88px)] overflow-hidden rounded-[20px] border border-line bg-white shadow-sm">
+            <div className="flex h-9 items-center gap-2 border-b border-[#e6e8ee] bg-[#f7f8fa] px-3">
+              <span className="flex gap-1.5">
+                <span className="size-2.5 rounded-full bg-[#f2b8b5]" />
+                <span className="size-2.5 rounded-full bg-[#f5dca4]" />
+                <span className="size-2.5 rounded-full bg-[#b9e3c6]" />
+              </span>
+              <span className="mx-auto truncate rounded-md bg-white px-3 py-0.5 font-mono text-[11px] text-[#667085]">jan-seva.practice{recipe.portalPath}</span>
+            </div>
+            <iframe ref={iframeRef} key={recipe.id} src={`${recipe.portalPath}?embed=1`} title="Practice government portal" className="h-[calc(100%-36px)] w-full" />
+            <AnimatePresence>
+              {filling && (
+                <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="absolute right-4 top-12 rounded-full bg-ink px-3 py-1.5 text-[12px] font-medium text-paper shadow-float">
+                  Filling {filling.done}/{filling.total}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Live caption + pill */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2 px-6">
+            <AnimatePresence>
+              {(s.liveCaption && (pillMode === "listening" || pillMode === "understanding" || pillMode === "done")) || question ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 6 }}
+                  className="pointer-events-auto max-w-[680px] rounded-2xl border border-line bg-surface/95 px-4 py-2.5 shadow-float backdrop-blur"
+                >
+                  {s.liveCaption && pillMode !== "idle" ? (
+                    <p className="hindi line-clamp-2 text-[15px] leading-relaxed">{s.liveCaption}</p>
+                  ) : question ? (
+                    <p className="hindi flex items-center gap-2 text-[15px]">
+                      <span className="text-ink-muted">अगला सवाल:</span> {question}
+                      <button className="pointer-events-auto rounded-full p-1 text-ink-muted hover:bg-surface-2 hover:text-ink" aria-label="Ask aloud" onClick={() => void sayOnce(question)}>
+                        <Volume2 size={15} />
+                      </button>
+                    </p>
+                  ) : null}
+                  {recentTags.length > 0 && pillMode !== "listening" && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {recentTags.map((t) => (
+                        <motion.span key={t.id} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={cn("hindi rounded-full px-2 py-0.5 text-[11.5px] font-medium", TAG_TEXT[t.tag.kind].cls)}>
+                          {TAG_TEXT[t.tag.kind].hi}
+                          {t.tag.kind === "correction" && <span className="font-sans"> · {t.tag.to}</span>}
+                        </motion.span>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+            <div className="pointer-events-auto">
+              {support.recognition || providers?.stt === "sarvam" ? (
+                <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} onPress={togglePill} engine={refining ? "Claude" : undefined} />
+              ) : (
+                <div className="rounded-full border border-line bg-surface px-5 py-3 text-[13px] text-ink-muted shadow-float">Voice needs Chrome or Edge — you can still type in the panel.</div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Copilot panel */}
+        <aside className="flex w-[400px] shrink-0 flex-col border-l border-line bg-paper" aria-label="Copilot">
+          {/* Step rail */}
+          <div className="flex items-center gap-1 border-b border-line px-4 py-3">
+            {STEPS.map((st, i) => (
+              <div key={st.id} className="flex flex-1 flex-col items-center gap-1">
+                <div className={cn("h-1 w-full rounded-full transition-colors duration-500", i < stepIdx ? "bg-ok" : i === stepIdx ? "bg-brand" : "bg-line-strong")} />
+                <span className={cn("hindi text-[11px]", i === stepIdx ? "font-semibold text-ink" : "text-ink-faint")}>{st.hi}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 scrollbar-thin">
+            {!name && (
+              <motion.div layout className="grid grid-cols-2 gap-2">
+                <button onClick={() => setScanOpen(true)} className="flex flex-col items-start gap-2 rounded-[14px] border border-line bg-surface p-3 text-left hover:border-brand/40">
+                  <ScanLine size={20} className="text-brand" />
+                  <span>
+                    <span className="hindi block text-[14px] font-medium">आधार स्कैन</span>
+                    <span className="block text-[12px] text-ink-muted">
+                      Scan Aadhaar QR <Kbd>A</Kbd>
+                    </span>
+                  </span>
+                </button>
+                <button onClick={() => setFamilyOpen(true)} className="flex flex-col items-start gap-2 rounded-[14px] border border-line bg-surface p-3 text-left hover:border-brand/40">
+                  <Users size={20} className="text-brand" />
+                  <span>
+                    <span className="hindi block text-[14px] font-medium">परिवार खोजें</span>
+                    <span className="block text-[12px] text-ink-muted">
+                      Returning family <Kbd>/</Kbd>
+                    </span>
+                  </span>
+                </button>
+              </motion.div>
+            )}
+
+            {name && !s.lastTranscript && (
+              <button
+                onClick={() => void simulate(SAMPLES[recipe.id] ?? SAMPLES["old-age-pension"])}
+                className="flex w-full items-center gap-2 rounded-[14px] border border-dashed border-line-strong px-3 py-2.5 text-left text-[13px] text-ink-muted hover:border-voice/50 hover:text-ink"
+              >
+                <Zap size={15} className="text-voice" />
+                <span>
+                  <span className="hindi">कोई माइक नहीं?</span> Play a sample Hindi utterance
+                </span>
+              </button>
+            )}
+
+            <section aria-label="Rejection Guard">
+              <GuardList guard={s.guard} recipe={recipe} onFix={onFix} onFocusField={focusField} />
+            </section>
+
+            <LayoutGroup>
+              {groups.map(({ g, fields }) => (
+                <section key={g} aria-label={GROUP_TITLES[g].en}>
+                  <h3 className="mb-2 flex items-baseline gap-2 px-1">
+                    <span className="hindi text-[13px] font-semibold">{GROUP_TITLES[g].hi}</span>
+                    <span className="text-[11px] text-ink-faint">{GROUP_TITLES[g].en}</span>
+                  </h3>
+                  <div className="space-y-1.5">
+                    {fields.map((def) => (
+                      <FieldCard
+                        key={def.key}
+                        def={def}
+                        fv={s.fields[def.key]}
+                        changedAt={s.changed[def.key]}
+                        reading={s.readingField === def.key}
+                        issue={issueByField[def.key]}
+                        onEdit={s.setField}
+                        onAccept={(k, v) => s.applyPatch({ [k]: v })}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </LayoutGroup>
+
+            <section aria-label="Documents">
+              <h3 className="mb-2 flex items-baseline gap-2 px-1">
+                <span className="hindi text-[13px] font-semibold">दस्तावेज़</span>
+                <span className="text-[11px] text-ink-faint">Documents checked</span>
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {recipe.documents.map((d) => {
+                  const on = s.documents.includes(d.id);
+                  return (
+                    <button
+                      key={d.id}
+                      onClick={() => s.toggleDoc(d.id)}
+                      aria-pressed={on}
+                      className={cn("hindi inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] transition-colors", on ? "border-ok/40 bg-ok-soft text-ink" : "border-line-strong bg-surface text-ink-muted hover:text-ink")}
+                    >
+                      <FileCheck2 size={13} className={on ? "text-ok" : ""} />
+                      {d.label.hi}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+
+          {/* Action bar */}
+          <div className="flex items-center gap-2 border-t border-line bg-surface px-4 py-3">
+            <div className="mr-auto text-[12px] tabular-nums text-ink-muted">
+              {filledCount}/{recipe.fields.length} <span className="hindi">भरे</span>
+            </div>
+            <Button onClick={startReadback} disabled={filledCount === 0} aria-label="Read back">
+              {reading ? <Square size={13} fill="currentColor" /> : <Volume2 size={16} />}
+              <span className="hindi">{reading ? "रोकें" : "सुनाएँ"}</span>
+              <Kbd className="hidden xl:inline">R</Kbd>
+            </Button>
+            <Button variant="primary" onClick={() => void doFill()} disabled={filledCount === 0 || !!filling}>
+              <WandSparkles size={16} />
+              <span className="hindi">पोर्टल भरें</span>
+              <Kbd className="hidden border-white/30 bg-white/15 text-white xl:inline dark:text-[#121110]">F</Kbd>
+            </Button>
+          </div>
+        </aside>
+      </div>
+
+      <AadhaarScanner open={scanOpen} onOpenChange={setScanOpen} onIdentity={onIdentity} />
+      <FamilyFinder open={familyOpen} onOpenChange={setFamilyOpen} onPick={onPickMember} />
+
+      <Dialog open={overrideOpen} onOpenChange={setOverrideOpen} title="Rejection Guard found problems" description="Filling now will likely get this application rejected. Fix the red items, or record why you are going ahead.">
+        <textarea
+          value={overrideReason}
+          onChange={(e) => setOverrideReason(e.target.value)}
+          onKeyDown={(e) => e.stopPropagation()}
+          placeholder="Reason (e.g. applicant will correct the passbook name at the bank)"
+          className="h-24 w-full rounded-[12px] border border-line-strong bg-surface-2 p-3 text-[14px] outline-none focus:border-brand"
+        />
+        <div className="mt-3 flex justify-end gap-2">
+          <Button onClick={() => setOverrideOpen(false)}>Fix first</Button>
+          <Button
+            variant="danger"
+            disabled={overrideReason.trim().length < 5}
+            onClick={() => {
+              s.addOverride(overrideReason.trim());
+              void logEvent("guard_override");
+              setOverrideOpen(false);
+              setOverrideReason("");
+              void doFill(true);
+            }}
+          >
+            Fill anyway (logged)
+          </Button>
+        </div>
+      </Dialog>
+
+      {submitted && (
+        <SubmitSheet
+          open={!!submitted}
+          onOpenChange={(v) => !v && setSubmitted(null)}
+          appNumber={submitted.appNumber}
+          recipe={recipe}
+          fields={s.fields}
+          documents={s.documents}
+          seconds={submitted.seconds}
+          alreadyInVault={!!s.memberId}
+          onSaveFamily={saveFamily}
+          onNext={() => {
+            setSubmitted(null);
+            s.reset();
+            setQuestion(null);
+            iframeRef.current?.contentWindow?.location.reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}

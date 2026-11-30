@@ -36,16 +36,16 @@ function decimalToBytes(dec: string): Uint8Array {
   if (!/^\d+$/.test(clean)) throw new Error("Not an Aadhaar Secure QR (expected a number)");
   let n = BigInt(clean);
   const bytes: number[] = [];
-  while (n > 0n) {
-    bytes.push(Number(n & 0xffn));
-    n >>= 8n;
+  while (n > BigInt(0)) {
+    bytes.push(Number(n & BigInt(255)));
+    n >>= BigInt(8);
   }
   return Uint8Array.from(bytes.reverse());
 }
 
 function bytesToDecimal(bytes: Uint8Array): string {
-  let n = 0n;
-  for (const b of bytes) n = (n << 8n) | BigInt(b);
+  let n = BigInt(0);
+  for (const b of bytes) n = (n << BigInt(8)) | BigInt(b);
   return n.toString(10);
 }
 

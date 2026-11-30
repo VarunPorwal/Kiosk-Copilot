@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    image: kiosk-copilot:latest
+    ports:
+      - "3000:3000"
+    # Optional: copy .env.example to .env and add keys for the premium engines.
+    # The app starts and works fully without a .env file.
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
