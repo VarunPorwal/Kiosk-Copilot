@@ -42,6 +42,7 @@ export const FieldCard = memo(function FieldCard({
   fv,
   changedAt,
   reading,
+  awaiting,
   issue,
   onEdit,
   onAccept,
@@ -50,6 +51,7 @@ export const FieldCard = memo(function FieldCard({
   fv?: FieldValue;
   changedAt?: number;
   reading: boolean;
+  awaiting?: boolean;
   issue?: "fail" | "warn";
   onEdit: (key: string, value: string) => void;
   onAccept: (key: string, value: string) => void;
@@ -69,7 +71,7 @@ export const FieldCard = memo(function FieldCard({
       data-field={def.key}
       className={cn(
         "group relative rounded-[12px] border bg-surface px-3 py-2 transition-[border-color,box-shadow,background-color] duration-300",
-        reading ? "border-brand shadow-[0_0_0_3px_var(--brand-soft)]" : issue === "fail" ? "border-bad/50" : issue === "warn" ? "border-warn/50" : "border-line",
+        awaiting ? "border-voice shadow-[0_0_0_3px_var(--voice-soft)]" : reading ? "border-brand shadow-[0_0_0_3px_var(--brand-soft)]" : issue === "fail" ? "border-bad/50" : issue === "warn" ? "border-warn/50" : "border-line",
         fresh && "bg-[color-mix(in_srgb,var(--voice)_6%,var(--surface))]",
       )}
       animate={reading ? { y: -2 } : { y: 0 }}
@@ -77,6 +79,11 @@ export const FieldCard = memo(function FieldCard({
       <div className="flex items-center gap-2">
         <span className="hindi truncate text-[12px] text-ink-muted">{def.label.hi}</span>
         <span className="truncate text-[11px] text-ink-faint">{def.label.en}</span>
+        {awaiting && (
+          <motion.span initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="hindi inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-voice-soft px-2 py-0.5 text-[11px] font-medium text-voice">
+            <span className="size-1.5 animate-pulse rounded-full bg-voice" /> सुन रहा हूँ
+          </motion.span>
+        )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
           {fv && <SourceChip source={fv.source} />}
           {fv && <ConfidenceRing value={fv.confidence} />}

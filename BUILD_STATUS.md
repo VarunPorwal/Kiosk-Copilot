@@ -45,7 +45,8 @@ Live tracker of what is built and what remains. Updated with every push.
 | Submit sheet: WhatsApp confirmation, consent-gated family save, scheme suggestions | ✅ | |
 | Aadhaar scanner (camera, upload, demo card) | ✅ | |
 | Family finder (voice + text) | ✅ | |
-| Sample utterance for demos without a mic | ✅ | |
+| Sample utterance for demos without a mic | ✅ | Plays a real operator–applicant conversation; works without Aadhaar |
+| Counter conversation: operator asks, applicant answers, field fills | ✅ | One press keeps the mic on; the asked field glows "सुन रहा हूँ"; question words never leak into values (63 unit tests) |
 | Families page, Tracker, Vocabulary, Business Console (3 charts), Settings | ✅ | |
 | Queue board + applicant mobile page + rush mode | ✅ | |
 | Photo & signature formatter | ✅ | |

@@ -92,6 +92,7 @@ export function CounterView() {
       const t0 = performance.now();
       const ex = extractIn(text, { allowed, vocabulary: vocab, lang });
       useSession.getState().applyPartial(ex.fields, text);
+      useSession.getState().setAwaiting(ex.awaiting ?? null);
       setLastMs(Math.round(performance.now() - t0));
     },
     onFinal: async (r) => {
@@ -113,6 +114,7 @@ export function CounterView() {
         }
         return;
       }
+      useSession.getState().setAwaiting(null);
       const transcript = r.transcript.trim();
       if (!transcript) {
         setPillMode("idle");
@@ -166,8 +168,11 @@ export function CounterView() {
         const partial = words.slice(0, i).join(" ");
         const ex = extractIn(partial, { allowed, vocabulary: vocab, lang: sl });
         useSession.getState().applyPartial(ex.fields, partial);
-        await new Promise((r) => setTimeout(r, 90));
+        useSession.getState().setAwaiting(ex.awaiting ?? null);
+        // Pause a beat after each question, like a real exchange at the counter.
+        await new Promise((r) => setTimeout(r, ex.awaiting ? 320 : 90));
       }
+      useSession.getState().setAwaiting(null);
       setPillMode("understanding");
       await new Promise((r) => setTimeout(r, 250));
       const ex = extractIn(text, { allowed, vocabulary: vocab, lang: sl });
@@ -230,6 +235,12 @@ export function CounterView() {
     if (!useSession.getState().lastTranscript) void logEvent("intake_started", { recipe: recipe.id });
     void voice.start();
   }, [voice, recipe.id]);
+
+  // Keep the field the operator just asked about in view while the applicant answers.
+  const awaitingField = s.awaitingField;
+  useEffect(() => {
+    if (awaitingField) document.querySelector(`[data-field="${awaitingField}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [awaitingField]);
 
   // ---------- Aadhaar & family ----------
   const onIdentity = useCallback(
@@ -685,17 +696,18 @@ export function CounterView() {
               </motion.div>
             )}
 
-            {name && !s.lastTranscript && (
+            {!s.lastTranscript && (
               <button
                 onClick={() => {
                   const sample = sampleFor(recipe.id, lang);
-                  void simulate(sample.text, sample.lang);
+                  const intro = !name && sample.lang === "hi-IN" ? "आपका नाम बताइए कमला बाई वर्मा, पति का नाम क्या है शंकरलाल वर्मा, जन्म तिथि बताइए 14 मार्च 1962, " : "";
+                  void simulate(intro + sample.text, sample.lang);
                 }}
                 className="flex w-full items-center gap-2 rounded-[14px] border border-dashed border-line-strong px-3 py-2.5 text-left text-[13px] text-ink-muted hover:border-voice/50 hover:text-ink"
               >
                 <Zap size={15} className="text-voice" />
                 <span>
-                  <span className="hindi">कोई माइक नहीं?</span> Play a sample {getLanguage(sampleFor(recipe.id, lang).lang).english} utterance
+                  <span className="hindi">कोई माइक नहीं?</span> Play a sample {getLanguage(sampleFor(recipe.id, lang).lang).english} counter conversation
                 </span>
               </button>
             )}
@@ -719,6 +731,7 @@ export function CounterView() {
                         fv={s.fields[def.key]}
                         changedAt={s.changed[def.key]}
                         reading={s.readingField === def.key}
+                        awaiting={s.awaitingField === def.key && pillMode === "listening"}
                         issue={issueByField[def.key]}
                         onEdit={s.setField}
                         onAccept={(k, v) => s.applyPatch({ [k]: v })}

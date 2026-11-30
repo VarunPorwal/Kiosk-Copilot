@@ -44,14 +44,14 @@ const TRIGGERS: Trigger[] = [
   { field: "fatherName", kind: "name", phrases: ["pita ka naam", "pitaji ka naam", "papa ka naam", "father ka naam", "father name", "father's name", "pati ka naam", "husband ka naam", "husband name", "pitaji", "pita", "papa", "father", "pati", "husband", "पिता का नाम", "पिताजी का नाम", "पति का नाम", "पिताजी", "पिता", "पति"] },
   { field: "accountHolderName", kind: "name", phrases: ["passbook mein naam", "passbook me naam", "khate mein naam", "account holder", "पासबुक में नाम", "खाते में नाम"] },
   { field: "name", kind: "name", phrases: ["mera naam", "meri naam", "mera name", "my name is", "my name", "naam", "name", "मेरा नाम", "नाम"] },
-  { field: "dob", kind: "date", phrases: ["janam tithi", "janm tithi", "date of birth", "janam", "janm", "dob", "paida", "जन्म तिथि", "जन्मतिथि", "जन्म", "पैदा"] },
+  { field: "dob", kind: "date", phrases: ["kab paida", "janam kab", "birth date", "जन्म कब", "कब पैदा", "janam tithi", "janm tithi", "date of birth", "janam", "janm", "dob", "paida", "जन्म तिथि", "जन्मतिथि", "जन्म", "पैदा"] },
   { field: "age", kind: "age", phrases: ["umar", "umr", "umra", "age", "उम्र", "उमर"] },
   { field: "mobile", kind: "digits", phrases: ["mobile number", "mobile", "phone number", "phone", "फ़ोन", "फोन", "मोबाइल नंबर", "मोबाइल"] },
   { field: "accountNumber", kind: "digits", phrases: ["khata number", "khata sankhya", "account number", "account no", "khata", "account", "खाता नंबर", "खाता संख्या", "खाता", "अकाउंट नंबर", "अकाउंट"] },
   { field: "ifsc", kind: "ifsc", phrases: ["ifsc code", "ifsc", "i f s c", "आईएफएससी कोड", "आईएफएससी"] },
   { field: "annualIncome", kind: "money", phrases: ["saal ki aamdani", "salana aay", "varshik aay", "annual income", "aamdani", "amdani", "aay", "income", "kamai", "सालाना आय", "वार्षिक आय", "साल की आमदनी", "आमदनी", "आय", "कमाई", "इनकम"] },
   { field: "pin", kind: "digits", phrases: ["pin code", "pincode", "pin", "पिन कोड", "पिनकोड", "पिन"] },
-  { field: "village", kind: "place", phrases: ["gaon", "gram", "village", "mohalla", "गाँव", "गांव", "ग्राम", "मोहल्ला"] },
+  { field: "village", kind: "place", phrases: ["kahan rehte", "kahan rahte", "rehte kahan", "kahan se", "कहाँ रहते", "कहां रहते", "कहाँ से", "कहां से", "gaon", "gram", "village", "mohalla", "गाँव", "गांव", "ग्राम", "मोहल्ला"] },
   { field: "district", kind: "place", phrases: ["jila", "zila", "district", "जिला", "ज़िला"] },
   { field: "marks", kind: "percent", phrases: ["percent", "pratishat", "pratishat ank", "marks", "प्रतिशत", "परसेंट", "अंक"] },
   { field: "institute", kind: "text", phrases: ["college ka naam", "school ka naam", "college", "कॉलेज का नाम", "कॉलेज"] },
@@ -69,6 +69,12 @@ const STOP = new Set(
     "ji", "to", "toh", "aur", "bhi", "yeh", "ye", "vo", "woh", "haan", "ha", "ok", "okay", "is", "the", "of", "and",
     "rupaye", "rupees", "rupay", "rs", "saal", "sal", "varsh", "pe", "par", "number", "nambar", "code",
     "bank", "baink", "बैंक", "category", "class", "beta", "beti", "बेटा", "बेटी",
+    // Operator question words and acknowledgements in a counter conversation.
+    "batao", "bataiye", "bataye", "bataiyega", "bolo", "boliye", "kya", "kitna", "kitni", "kitne", "kaun", "kaunsa", "konsa",
+    "aapka", "aapki", "aapke", "apka", "apki", "apke", "apna", "apni", "tumhara", "tumhari", "kahan", "kab", "hua", "hue", "likhiye", "likho",
+    "theek", "thik", "accha", "achha", "acha", "chaliye", "chalo", "agla", "next", "please", "sir", "madam", "your", "what", "tell", "now", "ab",
+    "बताइए", "बताइये", "बताओ", "बताएं", "बोलिए", "बोलो", "क्या", "कितना", "कितनी", "कितने", "कौन", "कौनसा", "आपका", "आपकी", "आपके", "अपना", "अपनी",
+    "तुम्हारा", "कहाँ", "कहां", "कब", "हुआ", "हुए", "लिखिए", "ठीक", "चलिए", "अगला", "अब", "हो", "रहते", "रहती", "ho", "rehte", "rahte", "rehti", "लिखा", "लिखी", "likha", "likhi", "written",
     "है", "हैं", "था", "थी", "का", "की", "के", "को", "से", "में", "मेरा", "मेरी", "मेरे", "जी", "तो", "और", "भी", "यह", "ये", "वो", "हाँ", "हां", "रुपये", "रुपए", "साल", "वर्ष", "पर", "नंबर", "कोड",
   ].map(canon),
 );
@@ -233,6 +239,9 @@ function parseDate(region: Token[]): string | null {
   // 14/03/1962, 14-3-1962, 14.03.1962
   const m = normalizeDigits(raw).match(/(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4})/);
   if (m) return iso(+m[3], +m[2], +m[1]);
+  // "14 03 1962" as speech recognisers often write it
+  const sp = normalizeDigits(raw).match(/\b(\d{1,2})\s+(\d{1,2})\s+(\d{4})\b/);
+  if (sp && +sp[2] <= 12) return iso(+sp[3], +sp[2], +sp[1]);
   // "14 March 1962", "chaudah march unnis sau baasath"
   const monthIdx = region.findIndex((t) => monthOf(t) !== undefined);
   if (monthIdx >= 0) {
@@ -332,6 +341,8 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
   const fillerCount = tokens.filter(isFiller).length;
   if (fillerCount) tags.push({ kind: "filler-removed", count: fillerCount });
 
+  // The field whose question was heard last but not yet answered (operator asked, applicant still speaking).
+  let awaiting: string | undefined;
   for (const seg of segment(tokens)) {
     const raw = tokens.slice(seg.start, seg.end);
     const { region, corrected } = afterCorrection(raw);
@@ -424,6 +435,10 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
       }
     }
 
+    {
+      const f = seg.trigger.field === "age" ? "dob" : seg.trigger.field;
+      awaiting = value || (allowed && !allowed.has(f)) ? undefined : f;
+    }
     if (value) {
       put(field, value, confidence);
       if (previous && previous !== value) tags.push({ kind: "correction", field, from: previous, to: value });
@@ -459,7 +474,7 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
   }
   delete fields.age;
 
-  return { fields, tags, transcript, engine: "rules" };
+  return { fields, tags, transcript, engine: "rules", awaiting };
 }
 
 /** Builds the list of allowed field keys for a recipe (incl. Hindi name variants). */

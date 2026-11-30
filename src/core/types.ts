@@ -111,6 +111,8 @@ export interface Extraction {
   tags: ExtractionTag[];
   transcript: string;
   engine: "rules" | "llm";
+  /** Field whose question was just asked and is still waiting for an answer. */
+  awaiting?: string;
 }
 
 export type ExtractionTag =

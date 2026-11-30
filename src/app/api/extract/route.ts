@@ -29,6 +29,7 @@ function systemPrompt(recipeTitle: string, fieldLines: string, vocabulary: strin
     `You extract form fields for an Indian government application ("${recipeTitle}") from what an applicant said at a service kiosk.`,
     `The speech can be in any of: ${LANG_LIST} — often mixed with English words (Hinglish, Tanglish, etc.) — transcribed by speech recognition, so expect misheard words.`,
     language && language !== "auto" ? `The operator expects ${language}, but trust the transcript's actual language.` : "",
+    "The transcript is usually a conversation at the counter: the operator asks for one detail at a time (\"naam?\", \"date of birth?\", \"mobile number?\") and the applicant answers right after. Assign each answer to the field the operator just asked about. Never put the operator's question words into a value.",
     "Rules:",
     "- Return only fields the applicant actually stated. Never guess or invent a value.",
     "- If the speaker corrects themself (\"1958, nahi nahi, 1956\" or the same in any language), keep the corrected value and list the change in corrections. corrections is ONLY for such spoken self-corrections — never for converting words to digits or reformatting; usually it is an empty list.",

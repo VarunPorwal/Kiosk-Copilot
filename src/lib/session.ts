@@ -46,6 +46,8 @@ interface SessionState {
   tags: SessionTag[];
   changed: Record<string, number>;
   readingField: string | null;
+  /** Field the operator just asked about; the applicant's answer goes here. */
+  awaitingField: string | null;
   confirmed: boolean;
   overrides: string[];
   filledAt: number | null;
@@ -73,6 +75,7 @@ interface SessionState {
   toggleDoc: (id: string) => void;
   setDocs: (ids: string[]) => void;
   setReading: (key: string | null) => void;
+  setAwaiting: (key: string | null) => void;
   setConfirmed: (v: boolean) => void;
   addOverride: (reason: string) => void;
   setFilled: () => void;
@@ -114,6 +117,7 @@ export const useSession = create<SessionState>((set, get) => ({
   tags: [],
   changed: {},
   readingField: null,
+  awaitingField: null,
   confirmed: false,
   overrides: [],
   filledAt: null,
@@ -209,6 +213,7 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 
   setReading: (key) => set({ readingField: key }),
+  setAwaiting: (key) => set((st) => (st.awaitingField === key ? st : { awaitingField: key })),
   setConfirmed: (v) => set({ confirmed: v }),
   addOverride: (reason) => set((s) => ({ overrides: [...s.overrides, reason] })),
   setFilled: () => set({ filledAt: Date.now() }),
@@ -238,6 +243,7 @@ export const useSession = create<SessionState>((set, get) => ({
       tags: [],
       changed: {},
       readingField: null,
+  awaitingField: null,
       confirmed: false,
       overrides: [],
       filledAt: null,
