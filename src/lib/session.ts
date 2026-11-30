@@ -7,6 +7,14 @@ import type { ExtractionTag, FieldMap, GuardResult, Source } from "@/core/types"
 import { RECIPES, getRecipe } from "@/core/recipes";
 import { runGuard } from "@/core/rules/guard";
 import { mergeFields } from "@/core/application";
+import { DEFAULT_LANG, type LangCode } from "@/core/i18n/languages";
+
+const LANG_KEY = "kc-lang";
+function saveLang(v: { lang: LangCode; autoDetect: boolean }) {
+  try {
+    localStorage.setItem(LANG_KEY, JSON.stringify(v));
+  } catch {}
+}
 
 export type Step = "identify" | "speak" | "documents" | "guard" | "readback" | "fill";
 
@@ -43,7 +51,18 @@ interface SessionState {
   filledAt: number | null;
   toasts: Toast[];
   consent: boolean;
+  /** Language the applicant speaks (chosen in the picker). */
+  lang: LangCode;
+  /** When on, the language detected from speech overrides `lang` for this applicant. */
+  autoDetect: boolean;
+  /** Last language detected from the applicant's speech. */
+  detectedLang: LangCode | null;
 
+  setLang: (lang: LangCode) => void;
+  setAutoDetect: (v: boolean) => void;
+  setDetected: (lang: LangCode | null) => void;
+  /** Loads the saved language preference (call once on mount). */
+  hydrateLang: () => void;
   setRecipe: (id: string) => void;
   beginUtterance: () => void;
   applyPartial: (fields: Record<string, { value: string; confidence: number }>, caption: string) => void;
@@ -100,6 +119,25 @@ export const useSession = create<SessionState>((set, get) => ({
   filledAt: null,
   toasts: [],
   consent: false,
+  lang: DEFAULT_LANG,
+  autoDetect: true,
+  detectedLang: null,
+
+  setLang: (lang) => {
+    set({ lang, detectedLang: null });
+    saveLang({ lang, autoDetect: get().autoDetect });
+  },
+  setAutoDetect: (autoDetect) => {
+    set({ autoDetect });
+    saveLang({ lang: get().lang, autoDetect });
+  },
+  setDetected: (detectedLang) => set({ detectedLang }),
+  hydrateLang: () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(LANG_KEY) || "null");
+      if (v && typeof v.lang === "string") set({ lang: v.lang, autoDetect: v.autoDetect !== false });
+    } catch {}
+  },
 
   setRecipe: (id) => {
     const s = get();
@@ -204,6 +242,12 @@ export const useSession = create<SessionState>((set, get) => ({
       overrides: [],
       filledAt: null,
       consent: false,
+      detectedLang: null,
     });
   },
 }));
+
+/** The language to talk to the current applicant in. */
+export function applicantLang(st: { lang: LangCode; autoDetect: boolean; detectedLang: LangCode | null }): LangCode {
+  return st.autoDetect && st.detectedLang ? st.detectedLang : st.lang;
+}

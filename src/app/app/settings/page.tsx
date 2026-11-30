@@ -6,7 +6,24 @@ import { PinPad } from "@/components/app/PinPad";
 import { getProviders, type Providers } from "@/lib/api";
 import { exportAll, wipeAll } from "@/lib/db";
 import { voiceSupport } from "@/lib/voice/useVoice";
-import { sayOnce } from "@/lib/voice/speak";
+import { hasBrowserVoice, sayOnce } from "@/lib/voice/speak";
+import { useSession } from "@/lib/session";
+import { LanguagePicker } from "@/components/counter/LanguagePicker";
+import { getLanguage } from "@/core/i18n/languages";
+
+const VOICE_TEST: Record<string, string> = {
+  "hi-IN": "नमस्ते! क्या आवाज़ ठीक सुनाई दे रही है?",
+  "mr-IN": "नमस्कार! आवाज नीट ऐकू येत आहे का?",
+  "bn-IN": "নমস্কার! আওয়াজ কি পরিষ্কার শোনা যাচ্ছে?",
+  "ta-IN": "வணக்கம்! குரல் தெளிவாகக் கேட்கிறதா?",
+  "te-IN": "నమస్కారం! గొంతు స్పష్టంగా వినిపిస్తోందా?",
+  "gu-IN": "નમસ્તે! અવાજ બરાબર સંભળાય છે?",
+  "kn-IN": "ನಮಸ್ಕಾರ! ಧ್ವನಿ ಸ್ಪಷ್ಟವಾಗಿ ಕೇಳಿಸುತ್ತಿದೆಯೇ?",
+  "ml-IN": "നമസ്കാരം! ശബ്ദം വ്യക്തമായി കേൾക്കുന്നുണ്ടോ?",
+  "pa-IN": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ! ਕੀ ਆਵਾਜ਼ ਸਾਫ਼ ਸੁਣਾਈ ਦੇ ਰਹੀ ਹੈ?",
+  "od-IN": "ନମସ୍କାର! ସ୍ୱର ସ୍ପଷ୍ଟ ଶୁଣାଯାଉଛି କି?",
+  "en-IN": "Hello! Can you hear the voice clearly?",
+};
 import { PageHeader } from "@/components/app/PageHeader";
 import { Button, Dialog } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -31,6 +48,20 @@ export default function SettingsPage() {
   const [pinOpen, setPinOpen] = useState(false);
   const [pinSet, setPinSet] = useState(false);
   const [counterName, setCounterName] = useState<string | null>(null);
+  const lang = useSession((st) => st.lang);
+  const autoDetect = useSession((st) => st.autoDetect);
+  const setLang = useSession((st) => st.setLang);
+  const setAutoDetect = useSession((st) => st.setAutoDetect);
+  const [voiceOk, setVoiceOk] = useState(true);
+  useEffect(() => {
+    useSession.getState().hydrateLang();
+  }, []);
+  useEffect(() => {
+    const check = () => setVoiceOk(hasBrowserVoice(lang));
+    check();
+    const t = setTimeout(check, 800);
+    return () => clearTimeout(t);
+  }, [lang]);
   useEffect(() => {
     getProviders(true).then(setP);
     setSupport(voiceSupport());
@@ -45,13 +76,26 @@ export default function SettingsPage() {
         <section>
           <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Engines</h2>
           <div className="space-y-2">
-            <Engine icon={<Mic size={17} />} name="Speech to text" premium="Sarvam (Hindi + Hinglish)" fallback="Browser speech recognition" active={p?.stt === "sarvam"} />
-            <Engine icon={<Cpu size={17} />} name="Understanding" premium="Claude refine pass" fallback="Instant rule-based extractor" active={p?.extract === "claude"} />
-            <Engine icon={<Volume2 size={17} />} name="Read-back voice" premium="Sarvam natural Hindi voice" fallback="Browser Hindi voice" active={p?.tts === "sarvam"} />
-            <Engine icon={<Zap size={17} />} name="Document reading" premium="Claude vision" fallback="Manual entry" active={p?.vision === "claude"} />
+            <Engine icon={<Mic size={17} />} name="Speech to text" premium={p?.stt === "gemini" ? "Gemini · 11 languages, auto-detect" : "Sarvam · 11 Indian languages, auto-detect"} fallback="Browser speech recognition" active={!!p && p.stt !== "browser"} />
+            <Engine icon={<Cpu size={17} />} name="Understanding" premium={p?.extract === "gemini" ? "Gemini refine pass (any Indian language)" : "Claude refine pass"} fallback="Instant rule-based extractor" active={!!p && p.extract !== "rules"} />
+            <Engine icon={<Volume2 size={17} />} name="Read-back voice" premium={p?.tts === "gemini" ? "Gemini voice in the applicant's language" : "Sarvam natural Indian voices"} fallback="Browser voice for the language" active={!!p && p.tts !== "browser"} />
+            <Engine icon={<Zap size={17} />} name="Document reading" premium={p?.vision === "gemini" ? "Gemini vision" : "Claude vision"} fallback="Manual entry" active={!!p && p.vision !== "manual"} />
           </div>
           {p?.capReached && <p className="mt-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px]">Daily limit reached on this server — built-in engines are in use until tomorrow.</p>}
           {!support.recognition && <p className="mt-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px]">This browser has no speech recognition. Use Chrome or Edge for live captions.</p>}
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Language</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <LanguagePicker lang={lang} autoDetect={autoDetect} onLang={setLang} onAutoDetect={setAutoDetect} />
+            <span className="text-[13px] text-ink-muted">
+              Default language for applicants{autoDetect ? " · auto-detect switches to the language they speak" : ""}.
+            </span>
+          </div>
+          <p className="mt-2 text-[12.5px] text-ink-muted">
+            Browser read-back voice for {getLanguage(lang).english}: {voiceOk ? "available" : "not installed on this PC — the Hindi/English voice is used until a premium voice key is set"}.
+          </p>
         </section>
 
         <section>
@@ -84,7 +128,7 @@ export default function SettingsPage() {
         <section>
           <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wide text-ink-muted">Voice check</h2>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void sayOnce("नमस्ते! किओस्क कोपायलट की आवाज़ ठीक सुनाई दे रही है?")}>
+            <Button onClick={() => void sayOnce(VOICE_TEST[lang] ?? VOICE_TEST["hi-IN"], lang)}>
               <Volume2 size={16} /> Test read-back voice
             </Button>
           </div>

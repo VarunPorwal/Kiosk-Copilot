@@ -59,7 +59,7 @@ export default function Landing() {
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 sm:pt-20 lg:grid-cols-[1.05fr_1fr]">
         <div>
           <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-[12.5px] text-ink-muted">
-            <span className="size-1.5 rounded-full bg-voice" /> Voice copilot for India&apos;s form-filling counters
+            <span className="size-1.5 rounded-full bg-voice" /> Voice copilot for India&apos;s form-filling counters · 11 languages
           </p>
           <h1 className="font-display text-[60px] sm:text-[84px]">
             <span className="hindi" style={{ fontFamily: "var(--font-serif)" }}>
@@ -107,7 +107,7 @@ export default function Landing() {
         <Reveal>
           <Headline hi="बोलते जाइए।" em="हम साफ़ लिखेंगे।" en="Dialect in, verified fields out. Fillers drop, self-corrections are caught, numbers are understood." />
           <ul className="mt-8 space-y-3 text-[15px]">
-            {["Hindi, Hinglish and dialects — spoken numbers like “pachchees hazaar”", "“1958, nahi nahi, 1956” keeps only the correction", "Fields fill while the applicant is still speaking"].map((t) => (
+            {["Hindi, Tamil, Bengali, Marathi, Telugu and 6 more — mixed with English, auto-detected", "“1958, nahi nahi, 1956” keeps only the correction", "Fields fill while the applicant is still speaking"].map((t) => (
               <li key={t} className="flex gap-2.5">
                 <Check size={18} className="mt-0.5 shrink-0 text-ok" /> {t}
               </li>

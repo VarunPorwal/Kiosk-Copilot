@@ -43,12 +43,17 @@ export function voiceSupport() {
 
 export interface VoiceResult {
   transcript: string;
-  engine: "sarvam" | "browser";
+  engine: "gemini" | "sarvam" | "browser";
   ms: number;
+  /** Language detected by the server engine (BCP-47), when it reports one. */
+  language?: string;
 }
 
 export interface UseVoiceOptions {
+  /** Browser speech-recognition language (e.g. "ta-IN"). */
   lang?: string;
+  /** Language sent to the server speech engine; "auto" lets it detect. Defaults to `lang`. */
+  sttLanguage?: string;
   /** Called with the running transcript (final + interim) on every update. */
   onPartial?: (text: string) => void;
   /** Called once with the best final transcript. */
@@ -62,7 +67,7 @@ const ERROR_TEXT: Record<string, string> = {
   "no-speech": "कुछ सुनाई नहीं दिया — फिर से बोलें",
 };
 
-export function useVoice({ lang = "hi-IN", onPartial, onFinal }: UseVoiceOptions = {}) {
+export function useVoice({ lang = "hi-IN", sttLanguage, onPartial, onFinal }: UseVoiceOptions = {}) {
   const [state, setState] = useState<VoiceState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
@@ -110,20 +115,20 @@ export function useVoice({ lang = "hi-IN", onPartial, onFinal }: UseVoiceOptions
     const providers = await getProviders();
     const chunks = chunksRef.current;
     chunksRef.current = [];
-    if (providers.stt === "sarvam" && chunks.length) {
+    if (providers.stt !== "browser" && chunks.length) {
       setState("understanding");
       const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
       const t0 = performance.now();
-      const res = await transcribe(blob, lang);
+      const res = await transcribe(blob, sttLanguage ?? lang);
       if (res?.transcript) {
-        cbRef.current.onFinal?.({ transcript: res.transcript, engine: "sarvam", ms: Math.round(performance.now() - t0) });
+        cbRef.current.onFinal?.({ transcript: res.transcript, engine: providers.stt, ms: Math.round(performance.now() - t0), language: res.language });
         setState("idle");
         return;
       }
     }
     cbRef.current.onFinal?.({ transcript: browserText, engine: "browser", ms: 0 });
     setState("idle");
-  }, [lang]);
+  }, [lang, sttLanguage]);
 
   const start = useCallback(async () => {
     if (state === "listening" || state === "starting") return;

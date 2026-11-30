@@ -3,17 +3,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { Camera, FileCheck2, PanelRight, RotateCcw, ScanLine, Users, Volume2, WandSparkles, Square, Zap } from "lucide-react";
 import { RECIPES, getRecipe } from "@/core/recipes";
-import { allowedFor, extractFields } from "@/core/extractor/hinglish";
+import { allowedFor } from "@/core/extractor/hinglish";
 import { fieldsFromAadhaar, plainValues } from "@/core/application";
-import { buildReadback, parseConfirmation } from "@/core/readback";
 import { fillForm, formatForPortal } from "@/core/fill/domFill";
 import { FIELD_SYNONYMS } from "@/core/fill/synonyms";
 import { ageFrom } from "@/core/rules/guard";
 import type { FieldDef, GuardIssue } from "@/core/types";
-import { useSession } from "@/lib/session";
+import type { LangCode } from "@/core/i18n/languages";
+import { applicantLang, useSession } from "@/lib/session";
+import { askIn, confirmIn, detectScriptLanguage, extractIn, phrase, readbackIn, sampleFor, scriptClass, toLangCode } from "@/lib/i18n";
+import { getLanguage } from "@/core/i18n/languages";
+import { LanguagePicker, DetectedChip } from "./LanguagePicker";
 import { useVoice, voiceSupport } from "@/lib/voice/useVoice";
 import { prefetchLines, sayOnce, speakLines, type SpeakHandle } from "@/lib/voice/speak";
-import { getProviders, readDocument, refine, type Providers } from "@/lib/api";
+import { engineName, getProviders, readDocument, refine, type Providers } from "@/lib/api";
 import { listVocab, logEvent, saveApplication, saveHousehold, saveMember, type Member } from "@/lib/db";
 import { Button, Dialog, Kbd } from "../ui";
 import { CopilotPill, type PillMode } from "./CopilotPill";
@@ -39,15 +42,6 @@ const TAG_TEXT = {
   "low-confidence": { hi: "शक है — जाँचें", cls: "bg-warn-soft text-warn" },
 } as const;
 
-/** Scripted utterances for demos without a microphone (synthetic data). */
-const SAMPLES: Record<string, string> = {
-  "old-age-pension":
-    "मेरा मोबाइल नंबर 98270 41563 है, बैंक एसबीआई आष्टा, खाता नंबर 3012 4578 901, IFSC SBIN0030127, पासबुक में नाम कमला बाई वर्मा, साल की आमदनी पच्चीस हज़ार, नहीं नहीं, अट्ठाईस हज़ार",
-  "post-matric-scholarship":
-    "मेरा नाम पूजा यादव है, पिता का नाम रामप्रसाद यादव, ओबीसी, मोबाइल 91790 22831, BA second year, पिछली परीक्षा में 78 प्रतिशत, Government college Sehore, साल की आमदनी एक लाख बीस हज़ार",
-  "income-certificate": "मेरा मोबाइल 98270 41563 है, साल की आमदनी पच्चीस हज़ार, पेंशन के लिए चाहिए",
-};
-
 function initials(name?: string) {
   return (name ?? "")
     .split(/\s+/)
@@ -62,6 +56,8 @@ export function CounterView() {
   const s = useSession();
   const recipe = getRecipe(s.recipeId) ?? RECIPES[0];
   const allowed = useMemo(() => allowedFor(recipe), [recipe]);
+  const lang = applicantLang(s);
+  useEffect(() => useSession.getState().hydrateLang(), []);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [providers, setProviders] = useState<Providers | null>(null);
   const [vocab, setVocab] = useState<string[]>([]);
@@ -89,27 +85,29 @@ export function CounterView() {
 
   // ---------- voice ----------
   const voice = useVoice({
+    lang: getLanguage(lang).browserSpeech,
+    sttLanguage: s.autoDetect ? "auto" : lang,
     onPartial: (text) => {
       if (confirmModeRef.current) return;
       const t0 = performance.now();
-      const ex = extractFields(text, { allowed, vocabulary: vocab });
+      const ex = extractIn(text, { allowed, vocabulary: vocab, lang });
       useSession.getState().applyPartial(ex.fields, text);
       setLastMs(Math.round(performance.now() - t0));
     },
     onFinal: async (r) => {
       if (confirmModeRef.current) {
         confirmModeRef.current = false;
-        const ans = parseConfirmation(r.transcript);
+        const ans = confirmIn(r.transcript, lang);
         if (ans === "yes") {
           s.setConfirmed(true);
-          setDoneText("पुष्टि हो गई ✓");
+          setDoneText(phrase(lang, "confirmed"));
           setPillMode("done");
           s.toast("Applicant confirmed the read-back", "ok");
           void logEvent("readback_confirmed");
         } else if (ans === "no") {
           setPillMode("idle");
-          setQuestion("कौन सी जानकारी गलत है? बोलकर सुधारिए।");
-          void sayOnce("कौन सी जानकारी गलत है? बोलकर सुधारिए।");
+          setQuestion(phrase(lang, "wrongWhich"));
+          void sayOnce(phrase(lang, "wrongWhich"), lang);
         } else {
           setPillMode("idle");
         }
@@ -120,7 +118,12 @@ export function CounterView() {
         setPillMode("idle");
         return;
       }
-      const ex = extractFields(transcript, { allowed, vocabulary: vocab });
+      // Language: what the server engine detected, else the script of the transcript.
+      const st0 = useSession.getState();
+      const detected = toLangCode(r.language) ?? detectScriptLanguage(transcript);
+      if (st0.autoDetect && detected) st0.setDetected(detected);
+      const effLang = st0.autoDetect && detected ? detected : st0.lang;
+      const ex = extractIn(transcript, { allowed, vocabulary: vocab, lang: effLang });
       const before = Object.keys(useSession.getState().snapshot ?? {}).length;
       useSession.getState().applyFinal(ex.fields, transcript, ex.tags);
       void logEvent("utterance", { engine: r.engine, fields: Object.keys(ex.fields).length });
@@ -128,12 +131,12 @@ export function CounterView() {
       setDoneText(count ? `${count} जानकारी भरी` : "समझ गया");
       setPillMode("done");
 
-      // Refine pass (Claude) in the background — upgrades fields, never blocks.
+      // Refine pass (Gemini / Claude) in the background — upgrades fields, never blocks.
       const p = providers ?? (await getProviders());
-      if (p.extract === "claude") {
+      if (p.extract !== "rules") {
         setRefining(true);
         const known = plainValues(useSession.getState().fields);
-        const res = await refine(transcript, recipe.id, vocab, known);
+        const res = await refine(transcript, recipe.id, vocab, known, effLang);
         setRefining(false);
         if (res) {
           const changed = useSession.getState().applySource(res.fields, "voice");
@@ -141,7 +144,9 @@ export function CounterView() {
             const st = useSession.getState();
             useSession.setState({ tags: [...st.tags, ...res.corrections.map((c, i) => ({ id: Date.now() + i, tag: { kind: "correction" as const, field: c.key, from: c.from, to: c.to }, at: Date.now() }))].slice(-12) });
           }
-          if (changed.length) s.toast(`Claude refined ${changed.length} field${changed.length > 1 ? "s" : ""} in ${(res.ms / 1000).toFixed(1)}s`, "info");
+          const refinedLang = toLangCode(res.language);
+          if (refinedLang && useSession.getState().autoDetect && !detected) useSession.getState().setDetected(refinedLang);
+          if (changed.length) s.toast(`${engineName(res.engine ?? p.extract)} refined ${changed.length} field${changed.length > 1 ? "s" : ""} in ${(res.ms / 1000).toFixed(1)}s`, "info");
         }
       }
       askNext();
@@ -150,26 +155,40 @@ export function CounterView() {
 
   /** Streams a scripted utterance through the same pipeline as live speech (for demos without a mic, and tests). */
   const simulate = useCallback(
-    async (text: string) => {
+    async (text: string, sampleLang?: LangCode) => {
       if (voice.state !== "idle") return;
+      const sl = sampleLang ?? detectScriptLanguage(text) ?? useSession.getState().lang;
+      if (useSession.getState().autoDetect) useSession.getState().setDetected(sl);
       useSession.getState().beginUtterance();
       setPillMode("listening");
       const words = text.split(" ");
       for (let i = 1; i <= words.length; i++) {
         const partial = words.slice(0, i).join(" ");
-        const ex = extractFields(partial, { allowed, vocabulary: vocab });
+        const ex = extractIn(partial, { allowed, vocabulary: vocab, lang: sl });
         useSession.getState().applyPartial(ex.fields, partial);
         await new Promise((r) => setTimeout(r, 90));
       }
       setPillMode("understanding");
       await new Promise((r) => setTimeout(r, 250));
-      const ex = extractFields(text, { allowed, vocabulary: vocab });
+      const ex = extractIn(text, { allowed, vocabulary: vocab, lang: sl });
       useSession.getState().applyFinal(ex.fields, text, ex.tags);
       setDoneText(`${Object.keys(ex.fields).length} जानकारी भरी`);
       setPillMode("done");
       askNext();
+      // Same refine pass as live speech, so the sample shows the real pipeline.
+      const p = providers ?? (await getProviders());
+      if (p.extract !== "rules") {
+        setRefining(true);
+        const res = await refine(text, recipe.id, vocab, plainValues(useSession.getState().fields), sl);
+        setRefining(false);
+        if (res) {
+          const changed = useSession.getState().applySource(res.fields, "voice");
+          if (changed.length) s.toast(`${engineName(res.engine ?? p.extract)} refined ${changed.length} field${changed.length > 1 ? "s" : ""} in ${(res.ms / 1000).toFixed(1)}s`, "info");
+          askNext();
+        }
+      }
     },
-    [voice.state, allowed, vocab], // eslint-disable-line react-hooks/exhaustive-deps
+    [voice.state, allowed, vocab, providers, recipe], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   useEffect(() => {
@@ -179,8 +198,7 @@ export function CounterView() {
   const askNext = useCallback(() => {
     const st = useSession.getState();
     const next = recipe.fields.find((f) => st.guard.missing.includes(f.key) && f.ask);
-    if (next?.ask) setQuestion(next.ask.hi);
-    else setQuestion(null);
+    setQuestion(next ? askIn(recipe, next.key, applicantLang(st)) : null);
   }, [recipe]);
 
   useEffect(() => {
@@ -247,8 +265,8 @@ export function CounterView() {
     async (docId: string, file: File) => {
       if (!useSession.getState().documents.includes(docId)) useSession.getState().toggleDoc(docId);
       const p = providers ?? (await getProviders());
-      if (p.vision !== "claude") {
-        s.toast("Photo attached. Add ANTHROPIC_API_KEY to read documents automatically.", "info");
+      if (p.vision === "manual") {
+        s.toast("Photo attached. Add GEMINI_API_KEY or ANTHROPIC_API_KEY to read documents automatically.", "info");
         return;
       }
       setDocBusy(docId);
@@ -321,15 +339,15 @@ export function CounterView() {
   }, []);
 
   // ---------- Read-back ----------
-  const lines = useMemo(() => buildReadback(recipe, s.fields, s.fields.nameHi?.value), [recipe, s.fields]);
+  const lines = useMemo(() => readbackIn(recipe, s.fields, s.fields.nameHi?.value, lang), [recipe, s.fields, lang]);
 
   useEffect(() => {
     // Prefetch read-back audio while the guard is being resolved, so it plays instantly.
     if (s.guard.verdict === "green") {
-      const t = setTimeout(() => void prefetchLines(lines.map((l) => l.text)), 400);
+      const t = setTimeout(() => void prefetchLines(lines.map((l) => l.text), lang), 400);
       return () => clearTimeout(t);
     }
-  }, [s.guard.verdict, lines]);
+  }, [s.guard.verdict, lines, lang]);
 
   const startReadback = useCallback(() => {
     if (reading) {
@@ -348,6 +366,7 @@ export function CounterView() {
         useSession.getState().setReading(key && !key.startsWith("_") ? key : null);
         if (key && !key.startsWith("_")) document.querySelector(`[data-field="${key}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       },
+      lang,
     );
     speakRef.current = h;
     void h.done.then(() => {
@@ -360,7 +379,7 @@ export function CounterView() {
         setTimeout(() => confirmModeRef.current && voice.state !== "idle" && void voice.stop(), 5000);
       }
     });
-  }, [reading, lines, voice, s, support.recognition]);
+  }, [reading, lines, voice, s, support.recognition, lang]);
 
   // ---------- Fill ----------
   const doFill = useCallback(
@@ -496,7 +515,7 @@ export function CounterView() {
   return (
     <div className="flex h-full flex-col">
       {/* Top bar */}
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur sm:gap-3 sm:px-4">
+      <header className="relative z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur sm:gap-3 sm:px-4">
         <div className="flex rounded-full border border-line bg-surface-2 p-1" role="tablist" aria-label="Service">
           {RECIPES.map((r) => (
             <button
@@ -511,6 +530,8 @@ export function CounterView() {
             </button>
           ))}
         </div>
+
+        <LanguagePicker lang={s.lang} autoDetect={s.autoDetect} detected={s.detectedLang} onLang={s.setLang} onAutoDetect={s.setAutoDetect} />
 
         <div className="mx-auto hidden min-w-0 items-center gap-2.5 md:flex">
           <AnimatePresence mode="wait">
@@ -532,8 +553,8 @@ export function CounterView() {
         <div className="flex items-center gap-2">
           {providers && (
             <span title="Engines in use" className="hidden items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-ink-muted lg:inline-flex">
-              <Zap size={12} className={providers.extract === "claude" ? "text-brand" : ""} />
-              {providers.stt === "sarvam" ? "Sarvam" : "Browser"} + {providers.extract === "claude" ? "Claude" : "Rules"}
+              <Zap size={12} className={providers.extract !== "rules" ? "text-brand" : ""} />
+              {engineName(providers.stt)} + {engineName(providers.extract)}
               {lastMs !== null && <span className="tabular-nums">· {lastMs}ms</span>}
             </span>
           )}
@@ -595,17 +616,18 @@ export function CounterView() {
                   className="pointer-events-auto max-w-[680px] rounded-2xl border border-line bg-surface/95 px-4 py-2.5 shadow-float backdrop-blur"
                 >
                   {s.liveCaption && pillMode !== "idle" ? (
-                    <p className="hindi line-clamp-2 text-[15px] leading-relaxed">{s.liveCaption}</p>
+                    <p className={cn("line-clamp-2 text-[15px] leading-relaxed", scriptClass(detectScriptLanguage(s.liveCaption) ?? lang))}>{s.liveCaption}</p>
                   ) : question ? (
-                    <p className="hindi flex items-center gap-2 text-[15px]">
-                      <span className="text-ink-muted">अगला सवाल:</span> {question}
-                      <button className="pointer-events-auto rounded-full p-1 text-ink-muted hover:bg-surface-2 hover:text-ink" aria-label="Ask aloud" onClick={() => void sayOnce(question)}>
+                    <p className="flex items-center gap-2 text-[15px]">
+                      <span className="hindi text-ink-muted">अगला सवाल:</span> <span className={scriptClass(lang)}>{question}</span>
+                      <button className="pointer-events-auto rounded-full p-1 text-ink-muted hover:bg-surface-2 hover:text-ink" aria-label="Ask aloud" onClick={() => void sayOnce(question, lang)}>
                         <Volume2 size={15} />
                       </button>
                     </p>
                   ) : null}
-                  {recentTags.length > 0 && pillMode !== "listening" && (
+                  {(recentTags.length > 0 || (s.autoDetect && s.detectedLang)) && pillMode !== "listening" && (
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {s.autoDetect && s.detectedLang && <DetectedChip lang={s.detectedLang} />}
                       {recentTags.map((t) => (
                         <motion.span key={t.id} initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className={cn("hindi rounded-full px-2 py-0.5 text-[11.5px] font-medium", TAG_TEXT[t.tag.kind].cls)}>
                           {TAG_TEXT[t.tag.kind].hi}
@@ -618,8 +640,8 @@ export function CounterView() {
               ) : null}
             </AnimatePresence>
             <div className="pointer-events-auto hidden lg:block">
-              {support.recognition || providers?.stt === "sarvam" ? (
-                <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} onPress={togglePill} engine={refining ? "Claude" : undefined} />
+              {support.recognition || (providers && providers.stt !== "browser") ? (
+                <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} confirmText={phrase(lang, "sayYesNo")} onPress={togglePill} engine={refining && providers ? engineName(providers.extract) : undefined} />
               ) : (
                 <div className="rounded-full border border-line bg-surface px-5 py-3 text-[13px] text-ink-muted shadow-float">Voice needs Chrome or Edge — you can still type in the panel.</div>
               )}
@@ -665,12 +687,15 @@ export function CounterView() {
 
             {name && !s.lastTranscript && (
               <button
-                onClick={() => void simulate(SAMPLES[recipe.id] ?? SAMPLES["old-age-pension"])}
+                onClick={() => {
+                  const sample = sampleFor(recipe.id, lang);
+                  void simulate(sample.text, sample.lang);
+                }}
                 className="flex w-full items-center gap-2 rounded-[14px] border border-dashed border-line-strong px-3 py-2.5 text-left text-[13px] text-ink-muted hover:border-voice/50 hover:text-ink"
               >
                 <Zap size={15} className="text-voice" />
                 <span>
-                  <span className="hindi">कोई माइक नहीं?</span> Play a sample Hindi utterance
+                  <span className="hindi">कोई माइक नहीं?</span> Play a sample {getLanguage(sampleFor(recipe.id, lang).lang).english} utterance
                 </span>
               </button>
             )}
@@ -741,7 +766,7 @@ export function CounterView() {
 
           {/* Mobile voice button */}
           <div className="flex justify-center border-t border-line bg-paper py-2 lg:hidden">
-            <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} onPress={togglePill} engine={refining ? "Claude" : undefined} />
+            <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} confirmText={phrase(lang, "sayYesNo")} onPress={togglePill} engine={refining && providers ? engineName(providers.extract) : undefined} />
           </div>
           {/* Action bar */}
           <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-3 sm:px-4">

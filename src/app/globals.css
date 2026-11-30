@@ -140,6 +140,14 @@ body {
   font-family: var(--font-hindi);
 }
 
+/* Non-Devanagari Indian scripts: system fonts (Noto on Android/ChromeOS, Nirmala UI on Windows, system fonts on macOS/iOS). */
+.indic {
+  font-family: "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Nirmala UI", "Inter Variable", system-ui, sans-serif;
+}
+.hindi.indic {
+  font-family: "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Nirmala UI", "Inter Variable", sans-serif;
+}
+
 /* Field fill sweep in the portal */
 @keyframes kc-sweep {
   from { background-position: -200% 0; }

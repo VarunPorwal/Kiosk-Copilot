@@ -3,10 +3,10 @@
  * failure, so callers fall back to the built-in engines without blocking the UI.
  */
 export interface Providers {
-  stt: "sarvam" | "browser";
-  tts: "sarvam" | "browser";
-  extract: "claude" | "rules";
-  vision: "claude" | "manual";
+  stt: "gemini" | "sarvam" | "browser";
+  tts: "gemini" | "sarvam" | "browser";
+  extract: "gemini" | "claude" | "rules";
+  vision: "gemini" | "claude" | "manual";
   capReached: boolean;
 }
 
@@ -36,8 +36,14 @@ async function withTimeout<T>(ms: number, run: (signal: AbortSignal) => Promise<
   }
 }
 
-export async function transcribe(audio: Blob, language = "hi-IN"): Promise<{ transcript: string; ms: number } | null> {
-  return withTimeout(6000, async (signal) => {
+/** Display name of a provider for badges and toasts. */
+export function engineName(p: string): string {
+  return ({ gemini: "Gemini", sarvam: "Sarvam", claude: "Claude", browser: "Browser", rules: "Rules", manual: "Manual" } as Record<string, string>)[p] ?? p;
+}
+
+/** language may be "auto": the server detects it and returns the detected code. */
+export async function transcribe(audio: Blob, language = "hi-IN"): Promise<{ transcript: string; ms: number; language?: string; engine?: string } | null> {
+  return withTimeout(9000, async (signal) => {
     const fd = new FormData();
     fd.append("audio", audio, "speech.webm");
     fd.append("language", language);
@@ -51,14 +57,16 @@ export interface RefineResult {
   fields: Record<string, { value: string; confidence: number }>;
   corrections: { key: string; from: string; to: string }[];
   ms: number;
+  language?: string;
+  engine?: string;
 }
 
-export async function refine(transcript: string, recipeId: string, vocabulary: string[], known: Record<string, string>): Promise<RefineResult | null> {
-  return withTimeout(6000, async (signal) => {
+export async function refine(transcript: string, recipeId: string, vocabulary: string[], known: Record<string, string>, language?: string): Promise<RefineResult | null> {
+  return withTimeout(8000, async (signal) => {
     const r = await fetch("/api/extract", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ transcript, recipeId, vocabulary, known }),
+      body: JSON.stringify({ transcript, recipeId, vocabulary, known, language }),
       signal,
     });
     if (!r.ok) return null;
@@ -79,12 +87,12 @@ export async function readDocument(imageB64: string, docType: string, recipeId: 
   });
 }
 
-export async function synthesize(text: string): Promise<Blob | null> {
-  return withTimeout(6000, async (signal) => {
+export async function synthesize(text: string, language = "hi-IN"): Promise<Blob | null> {
+  return withTimeout(9000, async (signal) => {
     const r = await fetch("/api/tts", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, language }),
       signal,
     });
     if (!r.ok) return null;

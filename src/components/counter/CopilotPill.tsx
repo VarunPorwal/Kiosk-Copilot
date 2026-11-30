@@ -14,6 +14,7 @@ export function CopilotPill({
   elapsed,
   readLevels,
   doneText,
+  confirmText,
   hint,
   engine,
   onPress,
@@ -23,6 +24,8 @@ export function CopilotPill({
   elapsed: number;
   readLevels: () => Uint8Array | null;
   doneText?: string;
+  /** Shown while listening for the applicant's yes/no after the read-back. */
+  confirmText?: string;
   hint?: string;
   engine?: string;
   onPress: () => void;
@@ -75,7 +78,7 @@ export function CopilotPill({
         {listening && (
           <motion.span key="listen" className="flex min-w-0 flex-1 items-center gap-3 whitespace-nowrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
             <Waveform read={readLevels} active />
-            <span className="hindi text-[15px] font-medium">{mode === "confirm" ? "हाँ / नहीं बोलिए" : "सुन रहा हूँ"}</span>
+            <span className="indic hindi text-[15px] font-medium">{mode === "confirm" ? confirmText ?? "हाँ / नहीं बोलिए" : "सुन रहा हूँ"}</span>
             <span className="ml-auto font-mono text-[12px] tabular-nums text-ink-muted">
               {mm}:{ss}
             </span>
