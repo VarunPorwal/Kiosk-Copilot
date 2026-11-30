@@ -29,6 +29,7 @@ Keys are read only on the server and never reach the browser. A per-IP rate limi
 npm ci
 npm run dev        # http://localhost:3000
 npm test           # 21 core unit tests
+npm run e2e        # golden-path browser test (dev server running)
 ```
 
 ## Try the 90-second golden path
@@ -42,6 +43,16 @@ npm test           # 21 core unit tests
 7. The application number is saved to the **Tracker**; save the family (with consent) and the next form for them takes seconds (**/** to find a family).
 
 ![Counter](docs/screenshots/counter-guard.png)
+
+## Fill real portals: the Chrome extension
+
+The counter fills the practice portal directly. For any other portal, use the side-panel extension in [`extension/`](extension):
+
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
+2. In the counter, capture the applicant as usual, then click the **side-panel icon** next to *सुनाएँ* (it appears once the extension is installed).
+3. Open the portal in another tab, click the Kiosk Copilot toolbar icon, and press **Fill this page**.
+
+The extension matches fields by their labels, ids and placeholders in English and Hindi, including table layouts. It never touches captcha, OTP, password, upload or "confirm account" fields. Any field it can't place can be copied with one click.
 
 ## What's inside
 

@@ -53,7 +53,7 @@ Live tracker of what is built and what remains. Updated with every push.
 | Document photo capture in the counter (uses `/api/vision`) | 🟡 | Built; reading needs `ANTHROPIC_API_KEY` |
 | Onboarding (name counter, PIN, mic test) | ✅ | |
 | PIN lock | ✅ | PBKDF2-hashed PIN, locks after 10 min idle |
-| Chrome extension (side panel on real portals) | ⬜ | Post-hackathon |
+| Chrome extension (side panel, label-based smart fill on any portal) | ✅ | Tested on a table-layout state-portal fixture: 9/9 matching fields, captcha and confirm-account left alone (`npm run e2e:extension`) |
 | Streaming Sarvam STT over WebSocket | ⬜ | Browser partials already give live fields |
 
 ## Ship

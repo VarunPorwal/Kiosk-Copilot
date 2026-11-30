@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Kiosk Copilot",
+  "version": "0.1.0",
+  "description": "Fill any government portal from the applicant's verified, voice-captured profile. The operator always submits.",
+  "icons": { "128": "icon.png" },
+  "action": { "default_title": "Kiosk Copilot" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "permissions": ["sidePanel", "storage", "scripting", "activeTab", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

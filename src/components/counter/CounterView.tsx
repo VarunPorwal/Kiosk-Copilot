@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { Camera, FileCheck2, RotateCcw, ScanLine, Users, Volume2, WandSparkles, Square, Zap } from "lucide-react";
+import { Camera, FileCheck2, PanelRight, RotateCcw, ScanLine, Users, Volume2, WandSparkles, Square, Zap } from "lucide-react";
 import { RECIPES, getRecipe } from "@/core/recipes";
 import { allowedFor, extractFields } from "@/core/extractor/hinglish";
 import { fieldsFromAadhaar, plainValues } from "@/core/application";
 import { buildReadback, parseConfirmation } from "@/core/readback";
-import { fillForm } from "@/core/fill/domFill";
+import { fillForm, formatForPortal } from "@/core/fill/domFill";
+import { FIELD_SYNONYMS } from "@/core/fill/synonyms";
 import { ageFrom } from "@/core/rules/guard";
 import type { FieldDef, GuardIssue } from "@/core/types";
 import { useSession } from "@/lib/session";
@@ -268,6 +269,38 @@ export function CounterView() {
     },
     [providers, recipe, s],
   );
+
+  // ---------- Chrome extension hand-off ----------
+  const [hasExtension, setHasExtension] = useState(false);
+  useEffect(() => {
+    const check = () => setHasExtension(document.documentElement.dataset.kcExtension === "1");
+    check();
+    const t = setInterval(check, 1500);
+    return () => clearInterval(t);
+  }, []);
+
+  const sendToExtension = useCallback(() => {
+    const st = useSession.getState();
+    const fields = recipe.fields
+      .filter((def) => st.fields[def.key]?.value)
+      .map((def) => {
+        const v = st.fields[def.key];
+        const syn = FIELD_SYNONYMS[def.key] ?? { syn: [def.label.en] };
+        return {
+          key: def.key,
+          label: def.label.en,
+          labelHi: def.label.hi,
+          value: formatForPortal(def, v.value),
+          display: def.options?.find((o) => o.value === v.value)?.label,
+          source: v.source,
+          synonyms: [def.label.en, def.label.hi, ...syn.syn],
+          not: syn.not ?? [],
+        };
+      });
+    window.postMessage({ type: "kc-handoff", applicant: { name: st.fields.name?.value ?? "Applicant", service: recipe.title.en, fields } }, window.location.origin);
+    void logEvent("extension_handoff", { fields: fields.length });
+    s.toast(`${fields.length} fields sent to the side panel — open your portal tab and click Fill`, "ok");
+  }, [recipe, s]);
 
   // ---------- Guard fixes ----------
   const onFix = useCallback(
@@ -701,6 +734,11 @@ export function CounterView() {
             <div className="mr-auto text-[12px] tabular-nums text-ink-muted">
               {filledCount}/{recipe.fields.length} <span className="hindi">भरे</span>
             </div>
+            {hasExtension && (
+              <Button variant="ghost" size="sm" onClick={sendToExtension} disabled={filledCount === 0} title="Send to the Chrome side panel to fill any portal">
+                <PanelRight size={15} />
+              </Button>
+            )}
             <Button onClick={startReadback} disabled={filledCount === 0} aria-label="Read back">
               {reading ? <Square size={13} fill="currentColor" /> : <Volume2 size={16} />}
               <span className="hindi">{reading ? "रोकें" : "सुनाएँ"}</span>
