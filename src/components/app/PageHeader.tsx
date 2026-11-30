@@ -1,8 +1,8 @@
 export function PageHeader({ hi, en, sub, children }: { hi: string; en: string; sub?: string; children?: React.ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 px-8 pb-6 pt-8">
+    <header className="flex flex-wrap items-end justify-between gap-4 px-4 pb-6 pt-6 sm:px-8 sm:pt-8">
       <div>
-        <h1 className="font-display text-[44px]">
+        <h1 className="font-display text-[34px] sm:text-[44px]">
           <span className="hindi font-[500]" style={{ fontFamily: "var(--font-serif)" }}>
             {hi}
           </span>{" "}

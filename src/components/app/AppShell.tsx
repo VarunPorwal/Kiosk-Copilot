@@ -78,8 +78,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   return (
     <Tooltip.Provider delayDuration={250}>
-      <div className="flex h-dvh overflow-hidden bg-paper">
-        <nav className="flex w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-4" aria-label="Main">
+      <div className="flex h-dvh flex-col-reverse overflow-hidden bg-paper md:flex-row">
+        <nav className="flex shrink-0 items-center justify-around border-t border-line bg-surface px-1 py-1 md:hidden" aria-label="Main mobile">
+          {NAV.slice(0, 5).map(({ href, icon: Icon, label }) => {
+            const active = href === "/app" ? path === "/app" : path.startsWith(href);
+            return (
+              <Link key={href} href={href} aria-label={label} className={cn("grid size-11 place-items-center rounded-xl text-ink-muted", active && "bg-brand-soft text-brand")}>
+                <Icon size={20} />
+              </Link>
+            );
+          })}
+          <Link href="/app/settings" aria-label="Settings" className={cn("grid size-11 place-items-center rounded-xl text-ink-muted", path.startsWith("/app/settings") && "bg-brand-soft text-brand")}>
+            <Settings size={20} />
+          </Link>
+        </nav>
+        <nav className="hidden w-[68px] shrink-0 flex-col items-center gap-1 border-r border-line bg-surface py-4 md:flex" aria-label="Main">
           <Link href="/" className="mb-4" aria-label="Kiosk Copilot home">
             <LogoMark size={34} />
           </Link>

@@ -77,6 +77,7 @@ export function CounterView() {
   const [refining, setRefining] = useState(false);
   const [reading, setReading] = useState(false);
   const [lastMs, setLastMs] = useState<number | null>(null);
+  const [mobileView, setMobileView] = useState<"copilot" | "portal">("copilot");
   const speakRef = useRef<SpeakHandle | null>(null);
   const confirmModeRef = useRef(false);
   const support = useMemo(() => (typeof window === "undefined" ? { recognition: true, mic: true } : voiceSupport()), []);
@@ -369,6 +370,7 @@ export function CounterView() {
         setOverrideOpen(true);
         return;
       }
+      setMobileView("portal");
       const doc = iframeRef.current?.contentDocument;
       if (!doc) return s.toast("Portal is still loading", "warn");
       const values = plainValues(st.fields);
@@ -494,7 +496,7 @@ export function CounterView() {
   return (
     <div className="flex h-full flex-col">
       {/* Top bar */}
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface/80 px-4 backdrop-blur">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface/80 px-3 backdrop-blur sm:gap-3 sm:px-4">
         <div className="flex rounded-full border border-line bg-surface-2 p-1" role="tablist" aria-label="Service">
           {RECIPES.map((r) => (
             <button
@@ -502,7 +504,7 @@ export function CounterView() {
               role="tab"
               aria-selected={r.id === recipe.id}
               onClick={() => s.setRecipe(r.id)}
-              className={cn("relative rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors", r.id === recipe.id ? "text-ink" : "text-ink-muted hover:text-ink")}
+              className={cn("relative rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-colors sm:px-3.5 sm:text-[13px]", r.id === recipe.id ? "text-ink" : "text-ink-muted hover:text-ink")}
             >
               {r.id === recipe.id && <motion.span layoutId="svc" className="absolute inset-0 rounded-full bg-surface shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
               <span className="hindi relative">{r.short.hi}</span>
@@ -510,7 +512,7 @@ export function CounterView() {
           ))}
         </div>
 
-        <div className="mx-auto flex min-w-0 items-center gap-2.5">
+        <div className="mx-auto hidden min-w-0 items-center gap-2.5 md:flex">
           <AnimatePresence mode="wait">
             {name ? (
               <motion.div key="who" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex min-w-0 items-center gap-2.5 rounded-full border border-line bg-surface py-1 pl-1 pr-4">
@@ -547,14 +549,22 @@ export function CounterView() {
               iframeRef.current?.contentWindow?.location.reload();
             }}
           >
-            <RotateCcw size={15} /> New
+            <RotateCcw size={15} /> <span className="hidden sm:inline">New</span>
           </Button>
         </div>
       </header>
 
+      <div className="flex shrink-0 gap-1 border-b border-line bg-surface px-3 py-2 lg:hidden" role="tablist" aria-label="View">
+        {(["copilot", "portal"] as const).map((v) => (
+          <button key={v} role="tab" aria-selected={mobileView === v} onClick={() => setMobileView(v)} className={cn("flex-1 rounded-full py-1.5 text-[13px] font-medium", mobileView === v ? "bg-ink text-paper" : "text-ink-muted")}>
+            {v === "copilot" ? "Copilot" : "Portal"}
+          </button>
+        ))}
+      </div>
+
       <div className="flex min-h-0 flex-1">
         {/* Portal pane */}
-        <section className="relative min-w-0 flex-1 p-4 pb-0">
+        <section className={cn("relative min-w-0 flex-1 p-2 pb-0 sm:p-4 sm:pb-0 lg:block", mobileView === "portal" ? "block" : "hidden")}>
           <div className="relative h-[calc(100%-88px)] overflow-hidden rounded-[20px] border border-line bg-white shadow-sm">
             <div className="flex h-9 items-center gap-2 border-b border-[#e6e8ee] bg-[#f7f8fa] px-3">
               <span className="flex gap-1.5">
@@ -607,7 +617,7 @@ export function CounterView() {
                 </motion.div>
               ) : null}
             </AnimatePresence>
-            <div className="pointer-events-auto">
+            <div className="pointer-events-auto hidden lg:block">
               {support.recognition || providers?.stt === "sarvam" ? (
                 <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} onPress={togglePill} engine={refining ? "Claude" : undefined} />
               ) : (
@@ -618,7 +628,7 @@ export function CounterView() {
         </section>
 
         {/* Copilot panel */}
-        <aside className="flex w-[400px] shrink-0 flex-col border-l border-line bg-paper" aria-label="Copilot">
+        <aside className={cn("w-full shrink-0 flex-col border-line bg-paper lg:flex lg:w-[400px] lg:border-l", mobileView === "copilot" ? "flex" : "hidden")} aria-label="Copilot">
           {/* Step rail */}
           <div className="flex items-center gap-1 border-b border-line px-4 py-3">
             {STEPS.map((st, i) => (
@@ -729,8 +739,12 @@ export function CounterView() {
             </section>
           </div>
 
+          {/* Mobile voice button */}
+          <div className="flex justify-center border-t border-line bg-paper py-2 lg:hidden">
+            <CopilotPill mode={pillMode} elapsed={voice.elapsed} readLevels={voice.readLevels} doneText={doneText} onPress={togglePill} engine={refining ? "Claude" : undefined} />
+          </div>
           {/* Action bar */}
-          <div className="flex items-center gap-2 border-t border-line bg-surface px-4 py-3">
+          <div className="flex items-center gap-2 border-t border-line bg-surface px-3 py-3 sm:px-4">
             <div className="mr-auto text-[12px] tabular-nums text-ink-muted">
               {filledCount}/{recipe.fields.length} <span className="hindi">भरे</span>
             </div>

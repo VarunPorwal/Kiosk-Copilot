@@ -50,6 +50,7 @@ Live tracker of what is built and what remains. Updated with every push.
 | Queue board + applicant mobile page + rush mode | ✅ | |
 | Photo & signature formatter | ✅ | |
 | Landing page with live hero demo and product moments | ✅ | |
+| Responsive phone layout (counter view switch, bottom nav) and dark mode | ✅ | Checked at 390px wide and in dark mode |
 | Document photo capture in the counter (uses `/api/vision`) | 🟡 | Built; reading needs `ANTHROPIC_API_KEY` |
 | Onboarding (name counter, PIN, mic test) | ✅ | |
 | PIN lock | ✅ | PBKDF2-hashed PIN, locks after 10 min idle |
