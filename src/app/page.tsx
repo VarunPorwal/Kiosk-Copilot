@@ -190,9 +190,9 @@ export default function Landing() {
         <Reveal className="mb-12 flex flex-wrap items-end justify-between gap-6">
           <div>
             <Eyebrow tc="00:37">What it fills</Eyebrow>
-            <Title className="mt-6" a="Five counters," em="one copilot." />
+            <Title className="mt-6" a="Any form," em="one copilot." />
           </div>
-          <p className="max-w-sm text-[16px] leading-relaxed text-ink-muted">The forms people queue for most — and the two checks that keep them from coming back rejected.</p>
+          <p className="max-w-sm text-[16px] leading-relaxed text-ink-muted">Pension, scholarship and income certificate are just our demo forms. The same copilot works on any form a counter fills — these are the features that make every one of them right.</p>
         </Reveal>
         <ServiceCards />
       </section>

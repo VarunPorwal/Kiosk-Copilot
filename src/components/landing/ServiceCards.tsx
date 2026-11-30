@@ -6,11 +6,11 @@ import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const CARDS = [
-  { n: "01", en: "Old-age pension", hi: "पेंशन", eg: "Kamla Bai, 64, answers in Hindi; the pension form fills while she speaks.", unlocks: "Pensions for people who can't read the English form", bg: "#f8d7e5", dot: "#c13f7a", href: "/app" },
-  { n: "02", en: "Scholarship", hi: "छात्रवृत्ति", eg: "On deadline days, students in the queue pre-fill on their own phone.", unlocks: "More forms per hour when the queue is longest", bg: "#d3e2fb", dot: "#2456d3", href: "/app/queue" },
-  { n: "03", en: "Income certificate", hi: "आय प्रमाण", eg: "“Aamdani?” — “athaais hazaar” becomes ₹ 28,000 in the right field.", unlocks: "Returning families take seconds, not minutes", bg: "#cdebdb", dot: "#0f7350", href: "/app/families" },
-  { n: "04", en: "Document Doctor", hi: "दस्तावेज़", eg: "Reads a passbook or certificate and checks it against the form.", unlocks: "Mismatches found at the counter, not at the office", bg: "#f9ecbb", dot: "#a87600", href: "/app/doctor" },
-  { n: "05", en: "Rejection Guard", hi: "गलती पकड़ो", eg: "Passbook name differs from Aadhaar — one click applies the Aadhaar spelling.", unlocks: "Forms approved the first time", bg: "#e7d6ff", dot: "#6b3fd6", href: "/app" },
+  { n: "01", en: "Voice intake", hi: "बोलिए", eg: "The operator asks “नाम?”, the applicant answers in any of 11 languages — the field fills while they speak.", unlocks: "No typing names in English", bg: "#f8d7e5", dot: "#c13f7a", href: "/app" },
+  { n: "02", en: "Aadhaar QR scan", hi: "आधार", eg: "Scan the QR on the back of the card: name, date of birth and address arrive verified.", unlocks: "Spellings from the source of truth", bg: "#d3e2fb", dot: "#2456d3", href: "/app" },
+  { n: "03", en: "Rejection Guard", hi: "गलती पकड़ो", eg: "Passbook name differs from Aadhaar — one click applies the Aadhaar spelling.", unlocks: "Forms approved the first time", bg: "#cdebdb", dot: "#0f7350", href: "/app" },
+  { n: "04", en: "Document Doctor", hi: "दस्तावेज़", eg: "Checks a family's Aadhaar, passbook and certificates against each other and says what to fix first.", unlocks: "Mismatches found before applying", bg: "#f9ecbb", dot: "#a87600", href: "/app/doctor" },
+  { n: "05", en: "Read-back & proof", hi: "हाँ, सही है", eg: "The form is read aloud in the applicant's language; their “हाँ” is saved as proof.", unlocks: "The citizen checks what they can't read", bg: "#e7d6ff", dot: "#6b3fd6", href: "/app" },
 ];
 
 export function ServiceCards() {
