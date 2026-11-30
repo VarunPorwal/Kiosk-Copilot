@@ -19,6 +19,7 @@ export function canon(word: string): string {
     .replace(/ph/g, "f")
     .replace(/(.)\1+/g, "$1")
     .replace(/([kgcjtdpb])h/g, "$1")
+    .replace(/(.)\1+/g, "$1")
     .replace(/n$/g, "");
 }
 
@@ -41,6 +42,8 @@ UNITS_1_100.forEach((forms, n) => forms.forEach((f) => SMALL.set(canon(f), n)));
 ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].forEach((w, i) => SMALL.set(canon(w), i + 1));
 SMALL.set(canon("zero"), 0);
 SMALL.set(canon("shunya"), 0);
+SMALL.set(canon("शून्य"), 0);
+SMALL.set(canon("ज़ीरो"), 0);
 
 const MULTIPLIERS = new Map<string, number>([
   [canon("sau"), 100], [canon("hundred"), 100],
@@ -123,7 +126,7 @@ function multValue(t: string): number | undefined {
 }
 
 const FRACTIONS = new Map<string, number>([
-  [canon("dedh"), 1.5], [canon("dhai"), 2.5], [canon("dhaai"), 2.5],
+  [canon("dedh"), 1.5], [canon("डेढ़"), 1.5], [canon("derh"), 1.5], [canon("dhai"), 2.5], [canon("dhaai"), 2.5],
 ]);
 const SAADHE = canon("saadhe");
 const SAVA = canon("sava");

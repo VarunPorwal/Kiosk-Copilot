@@ -200,7 +200,7 @@ const NAME_FIXES: Record<string, string> = {
   mohammad: "Mohammad", mohmmad: "Mohammad", muhammad: "Mohammad",
   bai: "Bai", devi: "Devi", kumari: "Kumari", kumar: "Kumar",
   varma: "Verma", sharma: "Sharma", yadav: "Yadav", singh: "Singh", sinh: "Singh",
-  puja: "Pooja", sihor: "Sehore", ashta: "Ashta", bhopal: "Bhopal",
+  puja: "Pooja", reddi: "Reddy", sihor: "Sehore", ashta: "Ashta", bhopal: "Bhopal",
 };
 
 export function toTitleCase(s: string): string {

@@ -8,14 +8,14 @@ Generated 2026-11-30 by `npm run eval`.
 
 | Language | Utterances | Fields expected | Correct | Accuracy |
 | --- | --- | --- | --- | --- |
-| Hindi | 16 | 27 | 24 | 89% |
+| Hindi | 16 | 27 | 26 | 96% |
 | English | 5 | 12 | 12 | 100% |
 | Marathi | 3 | 6 | 6 | 100% |
 | Bengali | 3 | 6 | 6 | 100% |
 | Tamil | 3 | 6 | 6 | 100% |
-| Telugu | 3 | 5 | 3 | 60% |
+| Telugu | 3 | 5 | 5 | 100% |
 | Gujarati | 3 | 5 | 4 | 80% |
-| **All** | **36** | **67** | **61** | **91%** |
+| **All** | **36** | **67** | **65** | **97%** |
 
 ## Name matcher (same / variant / different)
 
@@ -25,9 +25,5 @@ Generated 2026-11-30 by `npm run eval`.
 
 ## Misses
 
-- fraction lakh · annualIncome: expected "150000", got "100000"
-- monthly income said before the trigger · annualIncome: expected "60000", got "5000"
 - mobile digit by digit in words · mobile: expected "9827041563", got "—"
-- intro · name: expected "Lakshmi Reddy", got "Lakshmi Reddi"
-- intro · fatherName: expected "Venkat Reddy", got "Venkat Reddi"
 - income · annualIncome: expected "25000", got "1000"

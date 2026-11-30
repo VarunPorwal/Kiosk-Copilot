@@ -407,7 +407,7 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
       case "money": {
         const n = parseNumberTokens(region.map((t) => t.raw));
         if (n !== null && n > 0) {
-          const monthly = findPhrase(region, MONTHLY) >= 0;
+          const monthly = findPhrase(region, MONTHLY) >= 0 || findPhrase(tokens.slice(Math.max(0, seg.triggerAt - 3), seg.triggerAt), MONTHLY) >= 0;
           value = String(monthly ? n * 12 : n);
           confidence = 0.82;
         }
