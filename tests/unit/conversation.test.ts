@@ -44,3 +44,19 @@ describe("operator–applicant conversation", () => {
     expect(extractFields("आपका नाम बताइए कमला बाई वर्मा", { allowed }).fields.name.value).toBe("Kamla Bai Verma");
   });
 });
+
+describe("stopping and restarting the mic", () => {
+  const allowed = allowedFor(pension);
+  test("an answer recorded after a restart goes to the question asked before the stop", () => {
+    // Recording 1 ends right after the operator's question.
+    const first = extractFields("आपका नाम कमला बाई वर्मा, जन्म तिथि बताइए", { allowed });
+    expect(first.awaiting).toBe("dob");
+    // Recording 2 is only the applicant's answer.
+    const second = extractFields("14 मार्च 1962, मोबाइल नंबर 98270 41563", { allowed, leadField: first.awaiting });
+    expect(second.fields.dob.value).toBe("1962-03-14");
+    expect(second.fields.mobile.value).toBe("9827041563");
+  });
+  test("without a pending question, a bare answer is not guessed", () => {
+    expect(extractFields("कमला बाई वर्मा", { allowed }).fields.name).toBeUndefined();
+  });
+});

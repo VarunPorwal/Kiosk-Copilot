@@ -90,7 +90,7 @@ export function CounterView() {
     onPartial: (text) => {
       if (confirmModeRef.current) return;
       const t0 = performance.now();
-      const ex = extractIn(text, { allowed, vocabulary: vocab, lang });
+      const ex = extractIn(text, { allowed, vocabulary: vocab, lang, leadField: useSession.getState().pendingField ?? undefined });
       useSession.getState().applyPartial(ex.fields, text);
       useSession.getState().setAwaiting(ex.awaiting ?? null);
       setLastMs(Math.round(performance.now() - t0));
@@ -114,7 +114,6 @@ export function CounterView() {
         }
         return;
       }
-      useSession.getState().setAwaiting(null);
       const transcript = r.transcript.trim();
       if (!transcript) {
         setPillMode("idle");
@@ -125,7 +124,9 @@ export function CounterView() {
       const detected = toLangCode(r.language) ?? detectScriptLanguage(transcript);
       if (st0.autoDetect && detected) st0.setDetected(detected);
       const effLang = st0.autoDetect && detected ? detected : st0.lang;
-      const ex = extractIn(transcript, { allowed, vocabulary: vocab, lang: effLang });
+      const ex = extractIn(transcript, { allowed, vocabulary: vocab, lang: effLang, leadField: st0.pendingField ?? undefined });
+      // If the mic stopped right after a question, remember it so the next recording's answer lands there.
+      useSession.getState().setAwaiting(ex.awaiting ?? null);
       const before = Object.keys(useSession.getState().snapshot ?? {}).length;
       useSession.getState().applyFinal(ex.fields, transcript, ex.tags);
       void logEvent("utterance", { engine: r.engine, fields: Object.keys(ex.fields).length });
@@ -202,7 +203,19 @@ export function CounterView() {
 
   const askNext = useCallback(() => {
     const st = useSession.getState();
-    const next = recipe.fields.find((f) => st.guard.missing.includes(f.key) && f.ask);
+    // Continue after the field filled most recently (wrap around), not from the top of the form.
+    let lastIdx = -1;
+    let lastAt = 0;
+    recipe.fields.forEach((f, i) => {
+      const at = st.changed[f.key] ?? 0;
+      if (at > lastAt) {
+        lastAt = at;
+        lastIdx = i;
+      }
+    });
+    const ordered = [...recipe.fields.slice(lastIdx + 1), ...recipe.fields.slice(0, lastIdx + 1)];
+    const pending = st.awaitingField ? recipe.fields.find((f) => f.key === st.awaitingField && st.guard.missing.includes(f.key)) : undefined;
+    const next = pending ?? ordered.find((f) => st.guard.missing.includes(f.key) && f.ask);
     setQuestion(next ? askIn(recipe, next.key, applicantLang(st)) : null);
   }, [recipe]);
 

@@ -48,6 +48,8 @@ interface SessionState {
   readingField: string | null;
   /** Field the operator just asked about; the applicant's answer goes here. */
   awaitingField: string | null;
+  /** Question that was pending when the current recording started. */
+  pendingField: string | null;
   confirmed: boolean;
   overrides: string[];
   filledAt: number | null;
@@ -118,6 +120,7 @@ export const useSession = create<SessionState>((set, get) => ({
   changed: {},
   readingField: null,
   awaitingField: null,
+  pendingField: null,
   confirmed: false,
   overrides: [],
   filledAt: null,
@@ -148,7 +151,7 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ recipeId: id, guard: guardFor(id, s.fields, s.documents), confirmed: false, filledAt: null });
   },
 
-  beginUtterance: () => set((s) => ({ snapshot: s.fields, liveCaption: "" })),
+  beginUtterance: () => set((s) => ({ snapshot: s.fields, liveCaption: "", pendingField: s.awaitingField })),
 
   applyPartial: (incoming, caption) => {
     const s = get();
@@ -244,6 +247,7 @@ export const useSession = create<SessionState>((set, get) => ({
       changed: {},
       readingField: null,
   awaitingField: null,
+  pendingField: null,
       confirmed: false,
       overrides: [],
       filledAt: null,

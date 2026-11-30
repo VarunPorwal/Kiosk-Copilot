@@ -324,6 +324,11 @@ export interface ExtractOptions {
   lang?: string;
   /** Only these field keys are returned (the active recipe's fields). */
   allowed?: Set<string>;
+  /**
+   * Field whose question was asked before this recording started (the operator
+   * stopped the mic after asking). Words before the first new question are its answer.
+   */
+  leadField?: string;
 }
 
 export function extractFields(transcript: string, opts: ExtractOptions = {}): Extraction {
@@ -343,7 +348,13 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
 
   // The field whose question was heard last but not yet answered (operator asked, applicant still speaking).
   let awaiting: string | undefined;
-  for (const seg of segment(tokens)) {
+  const segs = segment(tokens);
+  if (opts.leadField) {
+    const trig = TRIGGERS.find((t) => t.field === opts.leadField);
+    const firstAt = segs[0]?.triggerAt ?? tokens.length;
+    if (trig && firstAt > 0) segs.unshift({ trigger: trig, triggerAt: 0, start: 0, end: firstAt });
+  }
+  for (const seg of segs) {
     const raw = tokens.slice(seg.start, seg.end);
     const { region, corrected } = afterCorrection(raw);
     const field = seg.trigger.field;
