@@ -57,7 +57,10 @@ function Check() {
   );
 }
 
-export function PortalForm({ recipe, embedded }: { recipe: Recipe; embedded: boolean }) {
+export function PortalForm({ recipe }: { recipe: Recipe }) {
+  // Read ?embed=1 in the browser so the page stays fully static (instant load).
+  const [embedded, setEmbedded] = useState(true);
+  useEffect(() => setEmbedded(new URLSearchParams(window.location.search).get("embed") === "1"), []);
   const [values, setValues] = useState<Record<string, string>>({});
   const [captcha, setCaptcha] = useState("     ");
   useEffect(() => setCaptcha(makeCaptcha()), []);

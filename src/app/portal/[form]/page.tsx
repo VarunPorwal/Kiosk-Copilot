@@ -8,10 +8,12 @@ export function generateStaticParams() {
   return RECIPES.map((r) => ({ form: r.portalPath.split("/").pop()! }));
 }
 
-export default async function PortalPage({ params, searchParams }: { params: Promise<{ form: string }>; searchParams: Promise<{ embed?: string }> }) {
+export const dynamic = "force-static";
+export const dynamicParams = false;
+
+export default async function PortalPage({ params }: { params: Promise<{ form: string }> }) {
   const { form } = await params;
-  const { embed } = await searchParams;
   const recipe = RECIPES.find((r) => r.portalPath === `/portal/${form}`);
   if (!recipe) notFound();
-  return <PortalForm recipe={recipe} embedded={embed === "1"} />;
+  return <PortalForm recipe={recipe} />;
 }
