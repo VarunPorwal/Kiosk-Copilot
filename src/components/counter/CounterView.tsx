@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { FileCheck2, RotateCcw, ScanLine, Users, Volume2, WandSparkles, Square, Zap } from "lucide-react";
+import { Camera, FileCheck2, RotateCcw, ScanLine, Users, Volume2, WandSparkles, Square, Zap } from "lucide-react";
 import { RECIPES, getRecipe } from "@/core/recipes";
 import { allowedFor, extractFields } from "@/core/extractor/hinglish";
 import { fieldsFromAadhaar, plainValues } from "@/core/application";
@@ -12,7 +12,7 @@ import type { FieldDef, GuardIssue } from "@/core/types";
 import { useSession } from "@/lib/session";
 import { useVoice, voiceSupport } from "@/lib/voice/useVoice";
 import { prefetchLines, sayOnce, speakLines, type SpeakHandle } from "@/lib/voice/speak";
-import { getProviders, refine, type Providers } from "@/lib/api";
+import { getProviders, readDocument, refine, type Providers } from "@/lib/api";
 import { listVocab, logEvent, saveApplication, saveHousehold, saveMember, type Member } from "@/lib/db";
 import { Button, Dialog, Kbd } from "../ui";
 import { CopilotPill, type PillMode } from "./CopilotPill";
@@ -237,6 +237,36 @@ export function CounterView() {
       askNext();
     },
     [recipe.id, s, askNext],
+  );
+
+  // ---------- Document photos ----------
+  const [docBusy, setDocBusy] = useState<string | null>(null);
+  const onDocPhoto = useCallback(
+    async (docId: string, file: File) => {
+      if (!useSession.getState().documents.includes(docId)) useSession.getState().toggleDoc(docId);
+      const p = providers ?? (await getProviders());
+      if (p.vision !== "claude") {
+        s.toast("Photo attached. Add ANTHROPIC_API_KEY to read documents automatically.", "info");
+        return;
+      }
+      setDocBusy(docId);
+      // Compress in the browser first: smaller upload, faster answer.
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * scale);
+      c.height = Math.round(bmp.height * scale);
+      c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+      const b64 = c.toDataURL("image/jpeg", 0.85).split(",")[1];
+      const label = recipe.documents.find((d) => d.id === docId)?.label.en ?? docId;
+      const res = await readDocument(b64, label, recipe.id);
+      setDocBusy(null);
+      if (!res) return s.toast("Could not read the photo — enter the values by hand", "warn");
+      const changed = useSession.getState().applySource(res.fields, "document");
+      void logEvent("document_read", { doc: docId, fields: changed.length });
+      s.toast(`${label}: ${changed.length} fields read`, "ok");
+    },
+    [providers, recipe, s],
   );
 
   // ---------- Guard fixes ----------
@@ -651,6 +681,17 @@ export function CounterView() {
                     </button>
                   );
                 })}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {recipe.documents
+                  .filter((d) => ["passbook", "marksheet", "incomeCert", "casteCert"].includes(d.id))
+                  .map((d) => (
+                    <label key={d.id} className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-line-strong px-3 py-1.5 text-[12px] text-ink-muted hover:border-brand/50 hover:text-ink">
+                      <Camera size={13} />
+                      {docBusy === d.id ? "Reading…" : <span className="hindi">{d.label.hi} की फोटो</span>}
+                      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => e.target.files?.[0] && void onDocPhoto(d.id, e.target.files[0])} />
+                    </label>
+                  ))}
               </div>
             </section>
           </div>

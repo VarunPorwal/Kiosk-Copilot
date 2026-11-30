@@ -27,7 +27,7 @@ Live tracker of what is built and what remains. Updated with every push.
 | `/api/stt` Sarvam speech-to-text | 🟡 | Waiting for `SARVAM_API_KEY` to verify model name / response shape |
 | `/api/tts` Sarvam Hindi voice | 🟡 | Same |
 | `/api/extract` Claude refine pass (structured outputs, low effort, server-side fallbacks) | 🟡 | Waiting for `ANTHROPIC_API_KEY` |
-| `/api/vision` Claude document reading | 🟡 | Route built; counter UI for photo capture ⬜ |
+| `/api/vision` Claude document reading | 🟡 | Route and counter capture built; waiting for key |
 | Per-IP rate limit + daily cap with automatic fallback | ✅ | |
 | Queue API + SSE stream | ✅ | |
 
@@ -50,7 +50,7 @@ Live tracker of what is built and what remains. Updated with every push.
 | Queue board + applicant mobile page + rush mode | ✅ | |
 | Photo & signature formatter | ✅ | |
 | Landing page with live hero demo and product moments | ✅ | |
-| Document photo capture in the counter (uses `/api/vision`) | ⬜ | |
+| Document photo capture in the counter (uses `/api/vision`) | 🟡 | Built; reading needs `ANTHROPIC_API_KEY` |
 | Onboarding (name counter, PIN, mic test) | ⬜ | |
 | PIN lock | ⬜ | |
 | Chrome extension (side panel on real portals) | ⬜ | Post-hackathon |
