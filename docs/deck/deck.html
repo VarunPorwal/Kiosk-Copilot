@@ -14,7 +14,7 @@
 :root { --paper:#fffdeb; --ink:#141412; --muted:#5f5a50; --green:#034f46; --lav:#ebd9ff; --violet:#6b3fd6; --line:#e6e0cc; --red:#c8402f; --ok:#1f8a55; }
 body { margin:0; font-family:"Inter Variable","Noto Sans Devanagari",sans-serif; color:var(--ink); }
 .s { width:1280px; height:720px; padding:64px 80px; background:var(--paper); position:relative; overflow:hidden; page-break-after:always; }
-.dark { background:#0f1311; color:var(--paper); }
+.dark { background:#10291f; color:var(--paper); }
 .green { background:var(--green); color:var(--paper); }
 .n { position:absolute; top:28px; right:40px; font-size:12px; letter-spacing:.2em; color:var(--muted); }
 .dark .n, .green .n { color:rgba(255,253,235,.5); }
@@ -48,207 +48,141 @@ td { font-size:18.5px; padding:11px 12px; border-bottom:1px solid var(--line); v
 </style>
 </head>
 <body>
-
-<!-- 1 -->
 <section class="s dark">
-  <div class="n">01</div>
-  <div class="eb">Kiosk Copilot · Wispr Flow × Scaler hackathon · Public infrastructure &amp; civic services</div>
-  <h1 style="margin-top:90px">Bolo, form<br><em class="lav">bhar jaayega.</em></h1>
-  <p class="hi muted" style="font-size:28px;margin-top:14px">बोलो, फॉर्म भर जाएगा।</p>
-  <p style="max-width:860px;margin-top:26px;font-size:25px">The voice copilot for the operators who fill India's government forms for others. The operator asks, the applicant answers in their own language, and the form fills itself — checked before Submit.</p>
-  <p class="muted" style="position:absolute;bottom:56px;font-size:18px">Varun Porwal · Vedant Singh &nbsp;·&nbsp; github.com/VarunPorwal/kiosk-copilot</p>
+  <div class="eb">Voice copilot for India's form counters</div>
+  <h1 style="margin-top:70px">Kiosk Copilot.<br><em class="lav">Bolo, form bhar jaayega.</em></h1>
+  <p style="margin-top:26px;font-size:30px;font-family:'EB Garamond',serif">We don't just fill forms. <em>We get them approved.</em></p>
+  <p class="muted" style="max-width:980px;font-size:22px">The operator asks, the applicant answers in their own language — Kiosk Copilot listens, fills the form, and catches mistakes before Submit.</p>
+  <p class="muted" style="position:absolute;bottom:56px;font-size:16px">Live demo: kiosk-copilot.vercel.app · Code: github.com/VarunPorwal/Kiosk-Copilot · Video: youtu.be/eBlpDoo2avY</p>
 </section>
 
-<!-- 2 Problem -->
 <section class="s">
-  <div class="n">02 · THE PROBLEM</div>
-  <div class="eb">The problem</div>
-  <h2>Most Indians who apply for a pension<br><em>never touch the portal.</em></h2>
-  <p style="max-width:1050px;margin-top:22px">An operator at a CSC, state kiosk or cyber café types it for them. The applicant speaks Hindi or a dialect; the operator types English. That is where applications go wrong:</p>
-  <div class="grid2" style="gap:24px 48px">
-    <ul style="margin:0">
-      <li><b>Typing from dictation</b> — names transliterated on the fly: Kamla Bai, Kamlabai, Kamla Verma.</li>
-      <li><b>Rejected days later</b> — passbook name ≠ Aadhaar, income over the limit, wrong IFSC.</li>
-    </ul>
-    <ul style="margin:0">
-      <li><b>The applicant can't check</b> — the form is in English, so the one person who knows the answers never sees the mistake.</li>
-      <li><b>Second trips</b> — missing documents, the same family retyped for every service, queues on deadline day.</li>
-    </ul>
+  <div class="n">02</div><div class="eb">The problem</div>
+  <h2>Millions of Indians can't fill a government form themselves,<br>so <em>someone at a counter does it for them.</em></h2>
+  <p style="margin-top:22px;max-width:1100px">At every CSC, kiosk and cyber café the same scene repeats: <b>the operator asks, the applicant answers, the operator types.</b> Typing every answer — in English, from Hindi or Tamil — is where the time and the mistakes come from.</p>
+  <div class="grid3">
+    <div class="card"><b>Typing is slow</b><p>Every name, date, account number and IFSC is typed by hand while a queue waits. The operator earns per form.</p></div>
+    <div class="card"><b>One spelling sinks it</b><p>“Kamla Bai” on the passbook, “Kamlabai” on Aadhaar: the pension payment bounces weeks later.</p></div>
+    <div class="card"><b>Rejection = a second trip</b><p>The citizen loses a day's wages to come back; the operator redoes the work for the same small fee.</p></div>
   </div>
-  <p style="margin-top:30px;font-size:24px"><b>The cost:</b> a rejected pension or scholarship, another day's wages lost travelling back, and an operator who earns per form but spends minutes typing each one.</p>
 </section>
 
-<!-- 3 Flow -->
-<section class="s">
-  <div class="n">03 · HOW IT WORKS</div>
-  <div class="eb">How it works · the real counter conversation</div>
-  <h2>The operator asks. The applicant answers.<br><em>The form fills itself.</em></h2>
+<section class="s dark">
+  <div class="n">03</div><div class="eb">The core idea</div>
+  <h2>The conversation already happens.<br><em class="lav">We just remove the typing.</em></h2>
   <div class="chat">
-    <div class="row"><div class="who">Operator</div><div class="bub op hi">“आपका नाम बताइए?”</div><div class="fill">🎙 Name field starts listening</div></div>
-    <div class="row"><div class="who">Applicant</div><div class="bub ap hi">“कमला बाई वर्मा”</div><div class="fill">Name → <b>Kamla Bai Verma</b></div></div>
-    <div class="row"><div class="who">Operator</div><div class="bub op hi">“जन्म तिथि? … आमदनी कितनी है?”</div><div class="fill">Any order, any field</div></div>
-    <div class="row"><div class="who">Applicant</div><div class="bub ap hi">“14 मार्च 1962 … पच्चीस, नहीं नहीं, अट्ठाईस हज़ार”</div><div class="fill">DOB <b>14/03/1962</b> · Income <b>₹28,000</b> (correction caught)</div></div>
+    <div class="row"><div class="who">Operator</div><div class="bub op hi" style="color:#141412">“आपका नाम बताइए?”</div><div class="fill" style="color:#141412">🎙 Name field starts listening</div></div>
+    <div class="row"><div class="who">Applicant</div><div class="bub ap hi" style="color:#141412">“कमला बाई वर्मा”</div><div class="fill" style="color:#141412">Name → <b>Kamla Bai Verma</b></div></div>
+    <div class="row"><div class="who">Operator</div><div class="bub op hi" style="color:#141412">“साल की आमदनी कितनी है?”</div><div class="fill" style="color:#141412">Any field, any order</div></div>
+    <div class="row"><div class="who">Applicant</div><div class="bub ap hi" style="color:#141412">“पच्चीस… नहीं नहीं, अट्ठाईस हज़ार”</div><div class="fill" style="color:#141412">Income → <b>₹28,000</b> (correction caught)</div></div>
   </div>
-  <p style="margin-top:22px;font-size:22px"><b>No typing.</b> Kiosk Copilot listens to both sides, puts each answer in the field that was asked about, checks the form, reads it back in the applicant's language, and fills the portal. The operator only types the captcha and clicks Submit.</p>
+  <p style="margin-top:22px;font-size:21px">Nothing about the counter changes: same operator, same questions, same applicant. <b>Kiosk Copilot listens and types instead of the operator</b> — so each form is <b>faster</b>, and spellings and numbers are <b>checked, not guessed</b>.</p>
 </section>
 
-<!-- 4 Steps -->
 <section class="s">
-  <div class="n">04 · ONE APPLICANT, START TO SUBMIT</div>
-  <div class="eb">One applicant, start to Submit</div>
-  <h2>From speaking to a checked application<br><em>in one sitting.</em></h2>
-  <div class="steps">
-    <div class="step"><b>1 · Identify</b><span>Scan the Aadhaar QR for verified spellings — or find a returning family by voice. Aadhaar is optional.</span></div>
-    <div class="step"><b>2 · Talk</b><span>One press keeps the mic on. Fields fill live in 11 languages; the mic closes when the form is complete.</span></div>
-    <div class="step"><b>3 · Guard</b><span>Rejection Guard turns red/green before Submit: name vs Aadhaar, age, income, IFSC, documents — one-click fixes.</span></div>
-    <div class="step"><b>4 · Read back</b><span>The form is read aloud in the applicant's language. Their “हाँ” is saved as proof.</span></div>
-    <div class="step"><b>5 · Fill</b><span>One click fills the portal. A human always submits. The application number goes to the tracker.</span></div>
-  </div>
-  <p style="margin-top:40px;font-size:22px"><b>Next visit:</b> the family is found by voice and the next form is ready in about 20 seconds. <b>Before the counter:</b> people in the queue scan the shop's QR and speak their details on their own phone — the draft is waiting when they sit down.</p>
-</section>
-
-<!-- 5 Features -->
-<section class="s">
-  <div class="n">05 · WHAT MAKES IT WORK</div>
-  <div class="eb">What makes it work</div>
-  <h2>Every feature removes a reason<br><em>forms get rejected.</em></h2>
-  <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
-    <div class="card"><b>Conversation voice</b><p>Operator–applicant Q&amp;A in 11 languages + Hinglish; spoken numbers and self-corrections.</p></div>
-    <div class="card"><b>Aadhaar QR scan</b><p>Verified name, DOB, address from the card's QR. Only the last 4 digits are kept.</p></div>
-    <div class="card"><b>Rejection Guard</b><p>Eligibility, formats, documents and Indian name matching (Kamla Bai ↔ Kamlabai, Mohd ↔ Mohammad).</p></div>
-    <div class="card"><b>Document Doctor</b><p>Compares a family's Aadhaar, passbook, ration card and certificates; says what to fix first, where.</p></div>
-    <div class="card"><b>Read-back &amp; proof</b><p>The citizen hears their form in their language; the spoken “yes” is saved.</p></div>
-    <div class="card"><b>Queue QR pre-fill</b><p>Applicants in line speak on their own phone; drafts arrive on the operator's board.</p></div>
-    <div class="card"><b>Family vault</b><p>Encrypted on the operator's PC, with consent. Returning families in seconds.</p></div>
-    <div class="card"><b>Tracker &amp; console</b><p>Application numbers, WhatsApp updates, forms per day, rejections prevented.</p></div>
-  </div>
-</section>
-
-<!-- 6 Users -->
-<section class="s">
-  <div class="n">06 · WHO IT IS FOR</div>
-  <div class="eb">Who it is for · and how many</div>
-  <h2>Built for the people<br><em>who type for others.</em></h2>
+  <div class="n">04</div><div class="eb">Why it's different</div>
+  <h2>Every other voice tool assumes the citizen fills the form.<br><em>In India, an operator does. We built for them.</em></h2>
   <table>
-    <tr><th>Who</th><th>Role</th><th>Why they care</th></tr>
-    <tr><td><b>CSC operators, state kiosk operators</b> (MP Online, e-Mitra, Aaple Sarkar, MeeSeva, Akshaya), <b>cyber café owners</b></td><td>Primary user and payer</td><td>More forms per hour, fewer rejections, repeat customers</td></tr>
-    <tr><td><b>Applicants</b> — pensioners, students, workers, migrants, often with limited literacy</td><td>Beneficiary (free)</td><td>Understood in their language; no second trip</td></tr>
-    <tr><td><b>Multi-centre owners and kiosk networks</b></td><td>Buyer at scale</td><td>Staff quality, rejection tracking</td></tr>
-    <tr><td><b>Later:</b> hospital Ayushman desks, RTO/passport agents, bank and insurance agents</td><td>Per-seat licence</td><td>Same speed and accuracy on their portals</td></tr>
+    <tr><th>Other voice-form tools</th><th>Kiosk Copilot</th></tr>
+    <tr><td>Citizen talks to an app alone</td><td>Built for the operator–applicant conversation that already happens at the counter</td></tr>
+    <tr><td>Stop at “form filled”</td><td>Rejection Guard and Document Doctor stop rejections before Submit</td></tr>
+    <tr><td>Trust whatever speech recognition heard</td><td>Aadhaar QR is the source of truth; every field shows where it came from</td></tr>
+    <tr><td>One language</td><td>11 Indian languages + Hinglish, detected automatically</td></tr>
+    <tr><td>Need paid AI to work at all</td><td>Free core runs in the browser; paid voice only raises accuracy</td></tr>
   </table>
-  <div style="display:flex;gap:70px;margin-top:30px">
-    <div><div class="big">5 lakh+</div><p class="muted" style="margin:4px 0 0">CSC service outlets listed nationally¹</p></div>
-    <div><div class="big">53,000+</div><p class="muted" style="margin:4px 0 0">authorised kiosks in Madhya Pradesh alone²</p></div>
-    <div><div class="big">+</div><p class="muted" style="margin:4px 0 0">cyber cafés near every college and bus stand</p></div>
-  </div>
-  <div class="src">¹ Apna CSC overview (secondary source; to verify with CSC SPV / MeitY) · ² mponline.gov.in, About MPOnline</div>
 </section>
 
-<!-- 7 Different -->
-<section class="s">
-  <div class="n">07 · WHY WE'RE DIFFERENT</div>
-  <div class="eb">Why we're different</div>
-  <h2>We don't just fill forms.<br><em>We get them approved.</em></h2>
-  <table>
-    <tr><th>Others</th><th>Kiosk Copilot</th></tr>
-    <tr><td>Citizen talks to an app alone</td><td>Built for the operator–applicant conversation at a real counter</td></tr>
-    <tr><td>Stop at “form filled”</td><td>Rejection Guard + Document Doctor stop rejections before Submit</td></tr>
-    <tr><td>Trust the speech recogniser</td><td>Aadhaar is the source of truth; every field shows its source and confidence</td></tr>
-    <tr><td>One language</td><td>11 Indian languages + Hinglish, auto-detected; names converted from any script</td></tr>
-    <tr><td>Practice forms only</td><td>Chrome extension fills real portals today; the finale makes it the full copilot</td></tr>
-    <tr><td>Break without paid APIs</td><td>Works with no keys; premium engines raise accuracy, never decide if it runs</td></tr>
-  </table>
-  <p style="margin-top:22px;font-size:20px" class="muted">Wispr Flow is the voice layer for people who type for themselves. Kiosk Copilot is the voice layer for people who type for others.</p>
-</section>
-
-<!-- 8 Dependencies -->
-<section class="s">
-  <div class="n">08 · WHAT IT DEPENDS ON</div>
-  <div class="eb">What it depends on · and what happens if it stops</div>
-  <h2>Every engine has a fallback.<br><em>The counter never stops.</em></h2>
-  <table>
-    <tr><th>Dependency</th><th>Used for</th><th>If it gets costly or stops</th></tr>
-    <tr><td><b>Sarvam AI</b> (saarika STT, bulbul TTS)</td><td>Indian-language speech-to-text with auto-detect; natural read-back voice</td><td>Gemini speech → free browser speech; later Bhashini (government, free) or self-hosted open Indic ASR</td></tr>
-    <tr><td><b>Google Gemini</b> (flash-lite models)</td><td>Speech → verified fields; reading document photos</td><td>Our rule-based extractor runs in the browser with no model — 97% field accuracy on our test set</td></tr>
-    <tr><td><b>Chrome / Edge</b></td><td>Free live captions, the extension</td><td>Typed input always works</td></tr>
-    <tr><td><b>Government portals</b></td><td>Where forms are submitted</td><td>Human submits; label-matching fill + click-to-copy if a layout changes</td></tr>
-  </table>
-  <p style="margin-top:20px;font-size:19px" class="muted">Keys stay on our server, never in the browser. A per-IP limit and a daily cap switch the app to the free engines automatically. Citizen data never leaves the operator's PC.</p>
-</section>
-
-<!-- 9 Trust -->
-<section class="s green">
-  <div class="n">09 · TRUST</div>
-  <div class="eb">Trust and privacy</div>
-  <h2>Citizen data stays<br><em>at the counter.</em></h2>
-  <div class="grid2" style="margin-top:34px">
-    <ul style="margin:0">
-      <li><b>Local and encrypted</b> — families are stored on the operator's PC with an AES-256 device key, not on our servers.</li>
-      <li><b>Aadhaar minimal</b> — only the last 4 digits are kept; the QR photo is never stored.</li>
-    </ul>
-    <ul style="margin:0">
-      <li><b>Consent first</b> — a profile is saved only if the applicant agrees, and expires after a year.</li>
-      <li><b>A human always submits</b> — no captcha, OTP or Submit automation. Designed around DPDP Act 2023 principles; legal review before pilots.</li>
-    </ul>
-  </div>
-</section>
-
-<!-- 10 Business -->
-<section class="s">
-  <div class="n">10 · BUSINESS MODEL</div>
-  <div class="eb">Business model · pilot pricing, to be validated with operators</div>
-  <h2>Paid from the extra forms<br><em>the operator completes.</em></h2>
-  <table>
-    <tr><th>Plan</th><th>For</th><th>Price (hypothesis)</th><th>Includes</th></tr>
-    <tr><td><b>Free</b></td><td>New operators</td><td>₹0</td><td>Limited forms a month, voice intake, fill</td></tr>
-    <tr><td><b>Operator</b></td><td>One kiosk or café</td><td>₹299–499 / month</td><td>Unlimited forms, all languages, Rejection Guard, family vault, queue pre-fill</td></tr>
-    <tr><td><b>Team</b></td><td>Multi-centre owners</td><td>Per operator</td><td>Centre dashboard, staff quality</td></tr>
-    <tr><td><b>Network / State</b></td><td>Kiosk networks, agencies</td><td>Annual licence</td><td>Recipe governance, rejection analytics, on-premise option</td></tr>
-  </table>
-  <p style="margin-top:22px;font-size:20px"><b>Operator ROI story:</b> a few extra forms on one deadline day, or one avoided repeat visit, pays for the month. We will measure this at real counters before fixing prices.</p>
-</section>
-
-<!-- 11 Launch -->
-<section class="s">
-  <div class="n">11 · LAUNCH PLAN</div>
-  <div class="eb">Launch plan · reaching the first users and growing</div>
-  <h2>Start at one counter.<br><em>Spread through operators.</em></h2>
-  <table>
-    <tr><th>Stage</th><th>Goal</th><th>How</th></tr>
-    <tr><td><b>First 10</b></td><td>Design partners in Sehore and Bhopal (MP)</td><td>In-person visits; free; we sit at their counter on a deadline day and time forms before and after</td></tr>
-    <tr><td><b>First 100</b></td><td>MP scholarship season</td><td>Operator WhatsApp and Telegram groups; Hindi YouTube walkthroughs by operators; referral credit</td></tr>
-    <tr><td><b>First 1,000</b></td><td>Hindi belt: UP, Bihar, Rajasthan</td><td>Operator influencers and district coordinators; language packs hardened with field data</td></tr>
-    <tr><td><b>Networks</b></td><td>1–2 contracts</td><td>Case study from MP pilot data; free pilot for one district</td></tr>
-  </table>
-  <p style="margin-top:20px;font-size:20px"><b>Measure:</b> minutes per form, rejection and re-visit rate, forms per hour on deadline days, returning families served, paying operators. <b>North star:</b> applications approved first time.</p>
-</section>
-
-<!-- 12 Finale + proof -->
 <section class="s dark">
-  <div class="n">12 · BUILT TODAY · NEXT AT THE FINALE</div>
-  <div class="eb">Built today · next at the finale</div>
-  <h2>Today: a working counter.<br><em class="lav">Finale: a copilot on every portal.</em></h2>
-  <div class="grid2" style="margin-top:28px">
-    <div>
-      <p style="margin:0 0 6px"><b>Working today</b></p>
-      <ul style="margin:0">
-        <li>Full voice counter flow, 11 languages, live on Vercel</li>
-        <li>Rejection Guard, Document Doctor, read-back proof, queue QR</li>
-        <li>89 unit tests · browser tests · 97% field accuracy (eval set)</li>
-        <li>One-command Docker; starts with no API keys</li>
-      </ul>
-    </div>
-    <div>
-      <p style="margin:0 0 6px"><b>Finale build</b></p>
-      <ul style="margin:0">
-        <li><b>Always-on Chrome extension</b> — like Wispr Flow's bar, on any government portal: listens, checks, fills that tab</li>
-        <li><b>Instant page scan</b> — builds a recipe for any unseen form</li>
-        <li><b>Recipe library + outcome loop</b> — rules learn from real rejections</li>
-      </ul>
-    </div>
+  <div class="n">05</div><div class="eb">The solution</div>
+  <h2>A voice copilot beside the operator:<br><em class="lav">talk, check, confirm, fill.</em></h2>
+  <div class="grid2">
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">The form fills while they talk</b><p style="color:#cfe0d6">Any order, any of 11 languages; spoken numbers, self-corrections and Hinglish understood.</p></div>
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">Rejection Guard checks before Submit</b><p style="color:#cfe0d6">Eligibility, formats, documents and Indian name matching (Kamla Bai ↔ Kamlabai, Mohd ↔ Mohammad), with one-click fixes.</p></div>
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">The applicant hears it back</b><p style="color:#cfe0d6">A read-back in their own language; their spoken “haan” is saved with a timestamp as proof.</p></div>
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">One click fills the portal</b><p style="color:#cfe0d6">Captcha, OTP and Submit are never touched. A human always presses Submit.</p></div>
   </div>
-  <p class="muted" style="position:absolute;bottom:52px;font-size:18px">github.com/VarunPorwal/kiosk-copilot &nbsp;·&nbsp; Varun Porwal · Vedant Singh &nbsp;·&nbsp; <span class="hi">बोलो, फॉर्म भर जाएगा।</span></p>
 </section>
 
-</body>
-</html>
+<section class="s">
+  <div class="n">06</div><div class="eb">Before, during and after the counter</div>
+  <h2>The queue talks too. <em>The family is remembered.</em></h2>
+  <div class="grid3" style="grid-template-columns:repeat(3,1fr)">
+    <div class="card" style="border-color:#6b3fd6;background:#f6efff"><b>Queue QR pre-fill</b><p>People waiting scan the shop's QR and speak their details on their own phone. Their draft and token are on the operator's screen before they sit down — deadline-day queues move faster.</p></div>
+    <div class="card"><b>Aadhaar QR scan</b><p>Scan the QR on the back of the card: verified name, date of birth and address. Only the last 4 digits are kept.</p></div>
+    <div class="card"><b>Document Doctor</b><p>Checks a family's Aadhaar, passbook, ration card and certificates against each other — what to fix first, and where.</p></div>
+    <div class="card"><b>Family vault</b><p>With consent, verified details stay encrypted on the operator's PC; the next form for that family takes about 20 seconds.</p></div>
+    <div class="card"><b>Tracker + WhatsApp</b><p>Every application number and status, with a one-tap update in the applicant's language.</p></div>
+    <div class="card"><b>Business console</b><p>Forms per day, minutes per form, rejections prevented, earnings.</p></div>
+  </div>
+</section>
+
+<section class="s">
+  <div class="n">07</div><div class="eb">Built, working and field-tested</div>
+  <h2>A working product, <em>not a mock-up.</em></h2>
+  <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card"><div class="big" style="font-size:64px;color:#034f46">11</div><b>languages</b><p>Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia, English.</p></div>
+    <div class="card"><div class="big" style="font-size:64px;color:#034f46">97%</div><b>field accuracy, no AI</b><p>65 / 67 fields on our 7-language test set with the free rules engine alone.</p></div>
+    <div class="card"><div class="big" style="font-size:64px;color:#034f46">89</div><b>automated tests</b><p>Extractor, Rejection Guard, name matching, Aadhaar QR, read-back, Document Doctor.</p></div>
+    <div class="card"><div class="big" style="font-size:64px;color:#034f46">1</div><b>command to run</b><p>docker compose up — no keys, no database. A Chrome extension fills other portal tabs.</p></div>
+  </div>
+  <p style="margin-top:26px;font-size:22px"><b>Field-tested at a cyber café in Ujjain, Madhya Pradesh.</b> Pension, scholarship and income certificate are our demo forms — the same copilot works for any form a counter fills.</p>
+</section>
+
+<section class="s">
+  <div class="n">08</div><div class="eb">Who it is for</div>
+  <h2>For the operator, <em>and every citizen they serve.</em></h2>
+  <div style="display:flex;gap:60px;margin-top:34px">
+    <div><div class="big" style="color:#034f46">5.67 lakh</div><p class="muted" style="margin:6px 0 0">Common Service Centres functional across India (October 2025)</p></div>
+    <div><div class="big" style="color:#034f46">4.41 lakh</div><p class="muted" style="margin:6px 0 0">of them in Gram Panchayats, where applicants most often speak only their own language</p></div>
+    <div><div class="big" style="color:#034f46">+ more</div><p class="muted" style="margin:6px 0 0">cyber cafés, form-filling shops, NGO and help desks</p></div>
+  </div>
+  <p style="margin-top:34px;font-size:22px">The operator — a Village Level Entrepreneur or kiosk owner — runs it and pays for it. The citizens they serve, often elderly, rural or uneasy with English forms, are who it protects.</p>
+  <div class="src">Source: PIB, Ministry of Electronics &amp; IT, PRID 2202905</div>
+</section>
+
+<section class="s">
+  <div class="n">09</div><div class="eb">What it depends on</div>
+  <h2>Every paid service has <em>a free fallback behind it.</em></h2>
+  <table>
+    <tr><th>Service</th><th>What we use it for</th><th>If it gets costly or stops</th></tr>
+    <tr><td><b>Sarvam AI</b> (saarika, bulbul)</td><td>Indian-language speech-to-text with language detection; read-back voice</td><td>Gemini takes over; then Chrome's free speech and the browser's voice</td></tr>
+    <tr><td><b>Google Gemini</b> (Flash-Lite)</td><td>Speech → form fields; reading document photos</td><td>Four models tried in order; then our built-in rules engine (97% on our test set)</td></tr>
+    <tr><td><b>Anthropic Claude</b> (optional)</td><td>Alternative engine for fields and documents</td><td>Gemini, then the rules engine</td></tr>
+    <tr><td><b>Chrome speech</b></td><td>Free live captions while the applicant speaks</td><td>Server speech engines; typing</td></tr>
+    <tr><td><b>No database server</b></td><td>Citizen data encrypted in the operator's browser</td><td>Nothing to host, nothing to leak centrally</td></tr>
+  </table>
+  <p style="margin-top:16px;font-size:18px" class="muted">Keys stay on the server; a per-IP limit and a daily cap switch the app to the free engines automatically.</p>
+</section>
+
+<section class="s">
+  <div class="n">10</div><div class="eb">Launch plan</div>
+  <h2>Start where we tested, <em>prove fewer rejections, then spread.</em></h2>
+  <div class="grid3">
+    <div class="card"><b>Phase 1 · Pilot in Ujjain</b><p>Operators in Ujjain and nearby MP districts, reached in person and through CSC district managers and VLE WhatsApp groups. Free to use. We measure minutes per form and rejections, before and after.</p></div>
+    <div class="card"><b>Phase 2 · Real portals</b><p>The Chrome extension runs on each state's own portal; we add recipes for the most-filed schemes first, starting with Madhya Pradesh.</p></div>
+    <div class="card"><b>Phase 3 · Scale</b><p>Free core on the browser engines; a paid plan per kiosk for premium voice and document reading, priced with pilot operators. Partner with state e-governance societies.</p></div>
+  </div>
+  <p style="margin-top:26px;font-size:20px"><b>How we grow:</b> operators tell operators in their WhatsApp groups; queue QR and WhatsApp updates bring citizens back to the same kiosk; every rejection reason logged becomes a new Rejection Guard check.</p>
+</section>
+
+<section class="s dark">
+  <div class="n">11</div><div class="eb">The future</div>
+  <h2>One click. Any form.<br><em class="lav">Any sector.</em></h2>
+  <p style="margin-top:20px;font-size:22px;max-width:1100px"><b>The product becomes an icon in the browser</b> — like Wispr Flow's always-on bar. On any portal, the operator clicks it: it reads the form, <b>listens to the conversation, and fills that page</b>, with Rejection Guard and read-back built in. No setup per form.</p>
+  <div class="grid3" style="grid-template-columns:repeat(4,1fr)">
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">Every govt portal</b><p style="color:#cfe0d6">Pensions, certificates, PM-Kisan, ration, scholarships across states.</p></div>
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">Healthcare</b><p style="color:#cfe0d6">Ayushman Bharat desks, patient registration, insurance claims.</p></div>
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">Banks, insurance, RTO</b><p style="color:#cfe0d6">Account opening, KYC, proposals, licence and passport agents.</p></div>
+    <div class="card" style="background:#173a2e;border-color:#2b5a49"><b style="color:#fffdeb">Education &amp; work</b><p style="color:#cfe0d6">Admissions, exam forms, HR onboarding, clinic intake.</p></div>
+  </div>
+  <p class="muted" style="margin-top:22px;font-size:19px">Wherever one person types a form for another, voice + verified data + rule checks + read-back makes it faster and right the first time.</p>
+</section>
+
+<section class="s" style="background:#ccbdf5">
+  <div class="eb" style="color:#141412">Kiosk Copilot</div>
+  <h2 style="font-size:66px;margin-top:80px">We don't just fill forms. <em>We get them approved.</em></h2>
+  <p style="margin-top:22px;font-size:24px">Faster counters. Fewer rejections. Every citizen heard in their own language.</p>
+  <p style="font-size:19px">Try it: <b>docker compose up</b>, then open localhost:3000/app. Runs with no keys and no database.</p>
+  <p style="position:absolute;bottom:56px;font-size:17px">Live demo: kiosk-copilot.vercel.app · Code: github.com/VarunPorwal/Kiosk-Copilot · Video: youtu.be/eBlpDoo2avY</p>
+</section>
+</body></html>
