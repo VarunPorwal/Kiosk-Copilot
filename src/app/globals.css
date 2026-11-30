@@ -125,16 +125,36 @@ body {
   font-family: "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Nirmala UI", "Inter Variable", sans-serif;
 }
 
-/* Field fill sweep in the portal */
-@keyframes kc-sweep {
-  from { background-position: -200% 0; }
-  to { background-position: 200% 0; }
+/* Field fill sweep in the portal: a soft green glow passes over each field as it fills. */
+@keyframes kc-fill {
+  0% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
+  25% { background-color: var(--ok-soft); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 35%, transparent); }
+  100% { background-color: transparent; box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes kc-sheen {
+  from { background-position: -150% 0; }
+  to { background-position: 250% 0; }
 }
 .kc-sweep {
-  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ok) 18%, transparent) 50%, transparent 70%);
-  background-size: 200% 100%;
-  animation: kc-sweep 700ms ease-out 1;
+  animation: kc-fill 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
 }
+.kc-sweep input,
+.kc-sweep select {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--line-strong));
+  background-image: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--ok) 14%, transparent) 50%, transparent 65%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: kc-sheen 900ms ease-out 1;
+}
+
+/* Subtle paper grain + glow for hero surfaces */
+.kc-glow {
+  background:
+    radial-gradient(60% 50% at 75% 20%, color-mix(in srgb, var(--voice) 10%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 15% 10%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%);
+}
+.text-balance { text-wrap: balance; }
+.text-pretty { text-wrap: pretty; }
 
 @keyframes kc-breathe {
   0%, 100% { transform: scale(1); }

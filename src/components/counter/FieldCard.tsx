@@ -70,8 +70,9 @@ export const FieldCard = memo(function FieldCard({
       layout="position"
       data-field={def.key}
       className={cn(
-        "group relative rounded-[12px] border bg-surface px-3 py-2 transition-[border-color,box-shadow,background-color] duration-300",
-        awaiting ? "border-voice shadow-[0_0_0_3px_var(--voice-soft)]" : reading ? "border-brand shadow-[0_0_0_3px_var(--brand-soft)]" : issue === "fail" ? "border-bad/50" : issue === "warn" ? "border-warn/50" : "border-line",
+        "group relative rounded-[14px] border px-3.5 py-2.5 transition-[border-color,box-shadow,background-color] duration-300",
+        fv ? "bg-surface shadow-[0_1px_2px_rgba(26,23,20,0.04)]" : "border-dashed bg-transparent",
+        awaiting ? "border-solid border-voice bg-surface shadow-[0_0_0_4px_var(--voice-soft)]" : reading ? "border-solid border-brand shadow-[0_0_0_4px_var(--brand-soft)]" : issue === "fail" ? "border-bad/50" : issue === "warn" ? "border-warn/50" : fv ? "border-line" : "border-line-strong",
         fresh && "bg-[color-mix(in_srgb,var(--voice)_6%,var(--surface))]",
       )}
       animate={reading ? { y: -2 } : { y: 0 }}
@@ -132,11 +133,11 @@ export const FieldCard = memo(function FieldCard({
           }}
         >
           {fv ? (
-            <span className="truncate text-[16px] font-medium tracking-[-0.005em]">
+            <span className="truncate text-[16.5px] font-medium tracking-[-0.01em]">
               <TypeIn text={display(def, fv.value)} stamp={changedAt ?? 0} />
             </span>
           ) : (
-            <span className="text-[14px] text-ink-faint">—</span>
+            <span className="text-[13px] text-ink-faint">{awaiting ? "…" : "—"}</span>
           )}
           <Pencil size={13} className="ml-auto shrink-0 text-ink-faint opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
