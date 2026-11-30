@@ -2,12 +2,11 @@
 /**
  * Multilingual bridge for the app layer.
  *
- * Calls Agent B's language-aware core exports when present
- * (askFor, buildReadback(…, lang), parseConfirmation(…, lang),
- * extractFields(…, {lang})) and falls back to local behaviour otherwise, so the
- * app keeps working whichever lands first.
+ * Thin layer over the language-aware core (askFor, buildReadback(…, lang),
+ * parseConfirmation(…, lang), extractFields) plus short UI phrases and samples.
  */
 import * as readback from "@/core/readback";
+import { askFor as coreAskFor } from "@/core/i18n/strings";
 import { extractFields as coreExtract, type ExtractOptions } from "@/core/extractor/hinglish";
 import { DEFAULT_LANG, LANGUAGES, detectScriptLanguage, getLanguage, type LangCode } from "@/core/i18n/languages";
 import type { Extraction, FieldMap, Recipe } from "@/core/types";
@@ -16,7 +15,6 @@ export { LANGUAGES, DEFAULT_LANG, getLanguage, detectScriptLanguage, type LangCo
 
 type ReadbackLine = { field: string; text: string };
 type RB = {
-  askFor?: (fieldKey: string, lang: LangCode) => string | undefined | null;
   buildReadback: (recipe: Recipe, fields: FieldMap, nameHi?: string, lang?: LangCode) => ReadbackLine[];
   parseConfirmation: (text: string, lang?: LangCode) => "yes" | "no" | null;
 };
@@ -33,28 +31,17 @@ export function extractIn(text: string, opts: ExtractOptions & { lang: LangCode 
 // ---------- questions ----------
 
 export function askIn(recipe: Recipe, fieldKey: string, lang: LangCode): string | null {
-  const viaCore = rb.askFor?.(fieldKey, lang);
-  if (viaCore) return viaCore;
-  // TODO(agent-b): remove once `askFor(fieldKey, lang)` is exported from src/core/readback.ts
+  const q = coreAskFor(fieldKey, lang);
+  if (q) return q;
   const def = recipe.fields.find((f) => f.key === fieldKey);
-  if (!def?.ask) return null;
-  return lang === "en-IN" ? def.ask.en : def.ask.hi;
+  return def?.ask ? (lang === "en-IN" ? def.ask.en : def.ask.hi) : null;
 }
 
 // ---------- read-back ----------
 
 export function readbackIn(recipe: Recipe, fields: FieldMap, nameHi: string | undefined, lang: LangCode): ReadbackLine[] {
-  // Agent B's buildReadback takes a 4th `lang` argument; the current one ignores it (Hindi).
-  const lines = rb.buildReadback(recipe, fields, lang === "hi-IN" || lang === "mr-IN" ? nameHi : undefined, lang);
-  if (lang === "en-IN" && lines[0]?.text.includes("आवेदन")) {
-    // TODO(agent-b): English read-back from core once buildReadback(…, "en-IN") is localized.
-    return [
-      { field: "_intro", text: `${recipe.title.en} application. Please listen carefully.` },
-      ...recipe.fields.filter((d) => fields[d.key]?.value).map((d) => ({ field: d.key, text: `${d.label.en}: ${fields[d.key].value}.` })),
-      { field: "_outro", text: "Is everything correct? Please say yes or no." },
-    ];
-  }
-  return lines;
+  // The core reads the native-script name only when its script matches `lang`.
+  return rb.buildReadback(recipe, fields, nameHi, lang);
 }
 
 // ---------- confirmation ----------

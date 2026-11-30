@@ -1,9 +1,12 @@
 /**
- * Builds the Hindi read-back: one spoken line per field, so the UI can
- * highlight each field while it is being read (karaoke style).
+ * Builds the read-back in the applicant's language: one spoken line per field,
+ * so the UI can highlight each field while it is being read (karaoke style).
  */
 import type { FieldMap, Recipe } from "./types";
 import { digitsToHindi, toHindiWords } from "./text/numbers";
+import { getStrings, recipeTitle, fieldLabel, SUPPORTED_STRING_LANGS } from "./i18n/strings";
+import { getLanguage, DEFAULT_LANG } from "./i18n/languages";
+import { hasNonDevanagariIndic, scriptOf } from "./text/indic";
 
 const MONTHS_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 const GENDER_HI: Record<string, string> = { F: "महिला", M: "पुरुष", T: "ट्रांसजेंडर" };
@@ -41,7 +44,40 @@ export interface ReadbackLine {
   text: string;
 }
 
-export function buildReadback(recipe: Recipe, fields: FieldMap, nameHi?: string): ReadbackLine[] {
+/** Speaks a value digit by digit / letter by letter; the TTS engine voices each in the target language. */
+const spaced = (v: string) => v.replace(/\s+/g, "").split("").join(" ");
+
+function buildReadbackOther(recipe: Recipe, fields: FieldMap, nativeName: string | undefined, lang: string): ReadbackLine[] {
+  const s = getStrings(lang);
+  const lines: ReadbackLine[] = [{ field: "_intro", text: s.intro(recipeTitle(recipe, lang)) }];
+  const script = getLanguage(lang).script;
+  for (const def of recipe.fields) {
+    const fv = fields[def.key];
+    if (!fv?.value) continue;
+    const v = fv.value;
+    let spoken = v;
+    if (def.key === "name" && nativeName && scriptOf(nativeName) === script) spoken = nativeName;
+    else if (def.key === "gender") spoken = s.gender[v] ?? v;
+    else if (def.key === "category") spoken = v === "GEN" ? s.general : v;
+    else if (def.speakAs === "date") {
+      const m = v.match(/^(\d{4})(?:-(\d{2})-(\d{2}))?$/);
+      spoken = !m ? v : m[2] ? `${Number(m[3])} ${s.months[Number(m[2]) - 1]} ${m[1]}` : s.yearOnly(Number(m[1]));
+    } else if (def.speakAs === "digits" || def.speakAs === "letters") spoken = spaced(v.toUpperCase());
+    else if (def.speakAs === "money") spoken = `${Number(v).toLocaleString("en-IN")} ${s.rupees}`;
+    else if (def.key === "marks") spoken = `${v} ${s.percent}`;
+    lines.push({ field: def.key, text: `${fieldLabel(def.key, lang)}: ${spoken}${s.stop}` });
+  }
+  lines.push({ field: "_outro", text: s.outro });
+  return lines;
+}
+
+/**
+ * Read-back lines. `nameHi` is the applicant's name in their own script (any
+ * Indian script); `lang` is a BCP-47 code from i18n/languages (default Hindi).
+ */
+export function buildReadback(recipe: Recipe, fields: FieldMap, nameHi?: string, lang: string = DEFAULT_LANG): ReadbackLine[] {
+  if (lang !== "hi-IN" && SUPPORTED_STRING_LANGS.includes((lang === "or-IN" ? "od-IN" : lang) as never)) return buildReadbackOther(recipe, fields, nameHi, lang);
+  if (nameHi && hasNonDevanagariIndic(nameHi)) nameHi = undefined;
   const lines: ReadbackLine[] = [{ field: "_intro", text: `${recipe.title.hi} का आवेदन। कृपया ध्यान से सुनिए।` }];
   for (const def of recipe.fields) {
     const fv = fields[def.key];
@@ -64,10 +100,21 @@ export function buildReadback(recipe: Recipe, fields: FieldMap, nameHi?: string)
 const YES = ["haan", "ha", "han", "sahi", "sahi hai", "theek", "thik", "bilkul", "yes", "correct", "हाँ", "हां", "सही", "ठीक", "बिल्कुल", "जी हाँ"];
 const NO = ["nahi", "nahin", "galat", "no", "wrong", "नहीं", "नही", "गलत"];
 
-/** Interprets the spoken confirmation after a read-back. */
-export function parseConfirmation(transcript: string): "yes" | "no" | null {
-  const t = transcript.toLowerCase();
+/**
+ * Interprets the spoken confirmation after a read-back, in any supported
+ * language. With `lang`, that language's words are checked first (plus Hindi
+ * and English, which people mix in everywhere).
+ */
+export function parseConfirmation(transcript: string, lang?: string): "yes" | "no" | null {
+  const t = transcript.toLowerCase().normalize("NFC");
+  // Hindi / English keep the original substring behaviour.
   if (NO.some((w) => t.includes(w))) return "no";
+  const tokens = t.split(/[\s,.!?।॥]+/).filter(Boolean);
+  const langs = lang ? [lang] : SUPPORTED_STRING_LANGS.filter((l) => l !== "hi-IN");
+  // A word matches as a whole token; a phrase matches anywhere.
+  const hit = (w: string) => (w.includes(" ") ? t.includes(w.toLowerCase()) : tokens.includes(w.toLowerCase().normalize("NFC")));
+  for (const l of langs) if (getStrings(l).no.some(hit)) return "no";
   if (YES.some((w) => t.includes(w))) return "yes";
+  for (const l of langs) if (getStrings(l).yes.some(hit)) return "yes";
   return null;
 }

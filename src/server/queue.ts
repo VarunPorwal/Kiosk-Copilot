@@ -10,6 +10,7 @@ export interface QueueDraft {
   shopId: string;
   recipeId: string;
   transcript: string;
+  language?: string;
   fields: Record<string, { value: string; confidence: number }>;
   createdAt: number;
 }

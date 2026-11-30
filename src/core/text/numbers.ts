@@ -2,12 +2,13 @@
  * Spoken Hindi / Hinglish numbers -> integers.
  * "pachchees hazaar" -> 25000, "dedh lakh" -> 150000, "unnees sau chhappan" -> 1956.
  */
-import { transliterateWord, hasDevanagari, normalizeDigits } from "./transliterate";
+import { transliterateWord, hasIndic, normalizeDigits } from "./transliterate";
+import { hasNonDevanagariIndic } from "./indic";
 
 /** Canonical form so spelling variants compare equal (aa/a, ee/i, chh/ch, w/v, z/j). */
 export function canon(word: string): string {
   let w = word.toLowerCase();
-  if (hasDevanagari(w)) w = transliterateWord(w);
+  if (hasIndic(w)) w = transliterateWord(w);
   return w
     .replace(/[^a-z0-9]/g, "")
     .replace(/aa/g, "a")
@@ -48,6 +49,79 @@ const MULTIPLIERS = new Map<string, number>([
   [canon("crore"), 10000000], [canon("karod"), 10000000],
 ]);
 
+/**
+ * Number words in other Indian languages (value, then spellings). Words in
+ * scripts other than Devanagari are matched exactly (RAW_*), because their
+ * romanised forms are short and would collide across languages.
+ */
+const INDIC_SMALL: [number, string[]][] = [
+  // Marathi (Devanagari, matched by canonical form)
+  [1, ["एक"]], [2, ["दोन"]], [3, ["तीन"]], [4, ["चार"]], [5, ["पाच"]], [6, ["सहा"]], [7, ["सात"]], [8, ["आठ"]], [9, ["नऊ"]], [10, ["दहा"]],
+  [11, ["अकरा"]], [12, ["बारा"]], [13, ["तेरा"]], [14, ["चौदा"]], [15, ["पंधरा"]], [16, ["सोळा"]], [17, ["सतरा"]], [18, ["अठरा"]], [19, ["एकोणीस"]],
+  [20, ["वीस"]], [25, ["पंचवीस"]], [30, ["तीस"]], [35, ["पस्तीस"]], [40, ["चाळीस"]], [50, ["पन्नास"]], [60, ["साठ"]], [70, ["सत्तर"]], [80, ["ऐंशी"]], [90, ["नव्वद"]],
+  // Bengali
+  [1, ["এক"]], [2, ["দুই"]], [3, ["তিন"]], [4, ["চার"]], [5, ["পাঁচ"]], [6, ["ছয়", "ছয়"]], [7, ["সাত"]], [8, ["আট"]], [9, ["নয়", "নয়"]], [10, ["দশ"]],
+  [11, ["এগারো"]], [12, ["বারো"]], [13, ["তেরো"]], [14, ["চোদ্দ"]], [15, ["পনেরো"]], [16, ["ষোলো"]], [17, ["সতেরো"]], [18, ["আঠারো"]], [19, ["উনিশ"]],
+  [20, ["কুড়ি", "বিশ"]], [25, ["পঁচিশ"]], [30, ["ত্রিশ", "তিরিশ"]], [40, ["চল্লিশ"]], [50, ["পঞ্চাশ"]], [60, ["ষাট"]], [70, ["সত্তর"]], [80, ["আশি"]], [90, ["নব্বই"]], [100, ["একশ", "একশো"]],
+  // Tamil (fused "sixty-thousand" style words included)
+  [1, ["ஒன்று", "ஒரு"]], [2, ["இரண்டு"]], [3, ["மூன்று"]], [4, ["நான்கு", "நாலு"]], [5, ["ஐந்து"]], [6, ["ஆறு"]], [7, ["ஏழு"]], [8, ["எட்டு"]], [9, ["ஒன்பது"]], [10, ["பத்து"]],
+  [20, ["இருபது"]], [25, ["இருபத்தைந்து"]], [30, ["முப்பது"]], [40, ["நாற்பது"]], [50, ["ஐம்பது"]], [60, ["அறுபது"]], [70, ["எழுபது"]], [80, ["எண்பது"]], [90, ["தொண்ணூறு"]],
+  [1000, ["ஓராயிரம்"]], [2000, ["இரண்டாயிரம்", "ரெண்டாயிரம்"]], [3000, ["மூவாயிரம்", "மூன்றாயிரம்"]], [4000, ["நாலாயிரம்", "நான்காயிரம்"]], [5000, ["ஐயாயிரம்", "ஐந்தாயிரம்"]],
+  [6000, ["ஆறாயிரம்"]], [7000, ["ஏழாயிரம்"]], [8000, ["எட்டாயிரம்"]], [9000, ["ஒன்பதாயிரம்"]], [10000, ["பத்தாயிரம்"]], [20000, ["இருபதாயிரம்"]], [30000, ["முப்பதாயிரம்"]],
+  [40000, ["நாற்பதாயிரம்"]], [50000, ["ஐம்பதாயிரம்"]], [60000, ["அறுபதாயிரம்"]], [70000, ["எழுபதாயிரம்"]], [80000, ["எண்பதாயிரம்"]], [90000, ["தொண்ணூறாயிரம்"]],
+  // Telugu
+  [1, ["ఒకటి", "ఒక"]], [2, ["రెండు"]], [3, ["మూడు"]], [4, ["నాలుగు"]], [5, ["ఐదు"]], [6, ["ఆరు"]], [7, ["ఏడు"]], [8, ["ఎనిమిది"]], [9, ["తొమ్మిది"]], [10, ["పది"]],
+  [20, ["ఇరవై"]], [30, ["ముప్పై"]], [40, ["నలభై"]], [50, ["యాభై"]], [60, ["అరవై"]], [70, ["డెబ్బై"]], [80, ["ఎనభై"]], [90, ["తొంభై"]],
+  // Gujarati
+  [1, ["એક"]], [2, ["બે"]], [3, ["ત્રણ"]], [4, ["ચાર"]], [5, ["પાંચ"]], [6, ["છ"]], [7, ["સાત"]], [8, ["આઠ"]], [9, ["નવ"]], [10, ["દસ"]],
+  [20, ["વીસ"]], [25, ["પચ્ચીસ"]], [30, ["ત્રીસ"]], [40, ["ચાલીસ"]], [50, ["પચાસ"]], [60, ["સાઈઠ", "સાઠ"]], [70, ["સિત્તેર"]], [80, ["એંસી"]], [90, ["નેવું"]],
+  // Kannada
+  [1, ["ಒಂದು"]], [2, ["ಎರಡು"]], [3, ["ಮೂರು"]], [4, ["ನಾಲ್ಕು"]], [5, ["ಐದು"]], [6, ["ಆರು"]], [7, ["ಏಳು"]], [8, ["ಎಂಟು"]], [9, ["ಒಂಬತ್ತು"]], [10, ["ಹತ್ತು"]],
+  [20, ["ಇಪ್ಪತ್ತು"]], [30, ["ಮೂವತ್ತು"]], [40, ["ನಲವತ್ತು"]], [50, ["ಐವತ್ತು"]], [60, ["ಅರವತ್ತು"]], [70, ["ಎಪ್ಪತ್ತು"]], [80, ["ಎಂಬತ್ತು"]], [90, ["ತೊಂಬತ್ತು"]],
+  // Malayalam (fused thousands included)
+  [1, ["ഒന്ന്", "ഒരു"]], [2, ["രണ്ട്"]], [3, ["മൂന്ന്"]], [4, ["നാല്"]], [5, ["അഞ്ച്"]], [6, ["ആറ്"]], [7, ["ഏഴ്"]], [8, ["എട്ട്"]], [9, ["ഒമ്പത്"]], [10, ["പത്ത്"]],
+  [20, ["ഇരുപത്"]], [30, ["മുപ്പത്"]], [40, ["നാൽപത്"]], [50, ["അമ്പത്"]], [60, ["അറുപത്"]], [70, ["എഴുപത്"]], [80, ["എൺപത്"]], [90, ["തൊണ്ണൂറ്"]],
+  [10000, ["പതിനായിരം"]], [20000, ["ഇരുപതിനായിരം"]], [30000, ["മുപ്പതിനായിരം"]], [40000, ["നാൽപതിനായിരം"]], [50000, ["അമ്പതിനായിരം"]], [60000, ["അറുപതിനായിരം"]],
+  // Punjabi
+  [1, ["ਇੱਕ", "ਇਕ"]], [2, ["ਦੋ"]], [3, ["ਤਿੰਨ"]], [4, ["ਚਾਰ"]], [5, ["ਪੰਜ"]], [6, ["ਛੇ"]], [7, ["ਸੱਤ"]], [8, ["ਅੱਠ"]], [9, ["ਨੌਂ"]], [10, ["ਦਸ"]],
+  [20, ["ਵੀਹ"]], [25, ["ਪੱਚੀ"]], [30, ["ਤੀਹ"]], [40, ["ਚਾਲੀ"]], [50, ["ਪੰਜਾਹ"]], [60, ["ਸੱਠ"]], [70, ["ਸੱਤਰ"]], [80, ["ਅੱਸੀ"]], [90, ["ਨੱਬੇ"]],
+  // Odia
+  [1, ["ଏକ"]], [2, ["ଦୁଇ"]], [3, ["ତିନି"]], [4, ["ଚାରି"]], [5, ["ପାଞ୍ଚ"]], [6, ["ଛଅ"]], [7, ["ସାତ"]], [8, ["ଆଠ"]], [9, ["ନଅ"]], [10, ["ଦଶ"]],
+  [20, ["କୋଡ଼ିଏ"]], [30, ["ତିରିଶ"]], [40, ["ଚାଳିଶ"]], [50, ["ପଚାଶ"]], [60, ["ଷାଠିଏ"]], [70, ["ସତୁରି"]], [80, ["ଅଶୀ"]], [90, ["ନବେ"]],
+  // English
+  [11, ["eleven"]], [12, ["twelve"]], [13, ["thirteen"]], [14, ["fourteen"]], [15, ["fifteen"]], [16, ["sixteen"]], [17, ["seventeen"]], [18, ["eighteen"]], [19, ["nineteen"]],
+  [20, ["twenty"]], [30, ["thirty"]], [40, ["forty"]], [50, ["fifty"]], [60, ["sixty"]], [70, ["seventy"]], [80, ["eighty"]], [90, ["ninety"]],
+];
+
+const INDIC_MULT: [number, string[]][] = [
+  [100, ["शंभर", "শ", "শো", "நூறு", "వంద", "నూరు", "સો", "ನೂರು", "നൂറ്", "ਸੌ", "ଶହେ"]],
+  [1000, ["हजार", "হাজার", "ஆயிரம்", "వెయ్యి", "వేలు", "వేల", "હજાર", "ಸಾವಿರ", "ആയിരം", "ਹਜ਼ਾਰ", "ਹਜਾਰ", "ହଜାର"]],
+  [100000, ["लाख", "লাখ", "লক্ষ", "லட்சம்", "இலட்சம்", "లక్ష", "లక్షలు", "లక్షల", "લાખ", "ಲಕ್ಷ", "ലക്ഷം", "ਲੱਖ", "ଲକ୍ଷ"]],
+  [10000000, ["कोटी", "কোটি", "கோடி", "కోటి", "કરોડ", "ಕೋಟಿ", "കോടി", "ਕਰੋੜ", "କୋଟି"]],
+];
+
+const RAW_SMALL = new Map<string, number>();
+const RAW_MULT = new Map<string, number>();
+for (const [n, words] of INDIC_SMALL)
+  for (const w of words) {
+    const k = w.normalize("NFC");
+    if (hasNonDevanagariIndic(k)) RAW_SMALL.set(k, n);
+    else if (!SMALL.has(canon(k))) SMALL.set(canon(k), n);
+  }
+for (const [n, words] of INDIC_MULT)
+  for (const w of words) {
+    const k = w.normalize("NFC");
+    if (hasNonDevanagariIndic(k)) RAW_MULT.set(k, n);
+    else if (!MULTIPLIERS.has(canon(k))) MULTIPLIERS.set(canon(k), n);
+  }
+
+function smallValue(t: string): number | undefined {
+  return RAW_SMALL.get(t.normalize("NFC")) ?? (hasNonDevanagariIndic(t) ? undefined : SMALL.get(canon(t)));
+}
+function multValue(t: string): number | undefined {
+  return RAW_MULT.get(t.normalize("NFC")) ?? (hasNonDevanagariIndic(t) ? undefined : MULTIPLIERS.get(canon(t)));
+}
+
 const FRACTIONS = new Map<string, number>([
   [canon("dedh"), 1.5], [canon("dhai"), 2.5], [canon("dhaai"), 2.5],
 ]);
@@ -58,8 +132,10 @@ const PAUNE = canon("paune");
 export function isNumberWord(word: string): boolean {
   const w = normalizeDigits(word).replace(/,/g, "");
   if (/^\d+$/.test(w)) return true;
+  if (smallValue(w) !== undefined || multValue(w) !== undefined) return true;
+  if (hasNonDevanagariIndic(w)) return false;
   const c = canon(w);
-  return SMALL.has(c) || MULTIPLIERS.has(c) || FRACTIONS.has(c) || c === SAADHE || c === SAVA || c === PAUNE;
+  return FRACTIONS.has(c) || c === SAADHE || c === SAVA || c === PAUNE;
 }
 
 /**
@@ -80,14 +156,16 @@ export function parseNumberTokens(tokens: string[]): number | null {
       found = true;
       continue;
     }
-    const c = canon(t);
-    if (c === SAADHE) { pendingAdd = 0.5; continue; }
+    const c = hasNonDevanagariIndic(t) ? "" : canon(t);
+    if (c && c === SAADHE) { pendingAdd = 0.5; continue; }
     if (c === SAVA) { pendingAdd = 0.25; continue; }
     if (c === PAUNE) { pendingAdd = -0.25; continue; }
     if (FRACTIONS.has(c)) { pendingFactor = FRACTIONS.get(c)!; found = true; continue; }
-    if (SMALL.has(c)) { current += SMALL.get(c)!; found = true; continue; }
-    if (MULTIPLIERS.has(c)) {
-      const m = MULTIPLIERS.get(c)!;
+    const sv = smallValue(t);
+    if (sv !== undefined) { current += sv; found = true; continue; }
+    const mv = multValue(t);
+    if (mv !== undefined) {
+      const m = mv;
       let base = pendingFactor ?? (current === 0 ? 1 : current);
       if (pendingAdd) base += pendingAdd;
       pendingFactor = null;
@@ -119,8 +197,8 @@ export function findNumberRuns(tokens: string[]): { start: number; end: number; 
       .map((t) => {
         const d = normalizeDigits(t).replace(/,/g, "");
         if (/^\d+$/.test(d)) return d;
-        const c = canon(d);
-        return SMALL.has(c) && SMALL.get(c)! < 10 ? String(SMALL.get(c)) : "";
+        const v = smallValue(d);
+        return v !== undefined && v < 10 ? String(v) : "";
       })
       .join("");
     if (value !== null) runs.push({ start: i, end: j, value, digits });

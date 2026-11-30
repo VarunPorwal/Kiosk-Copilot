@@ -1,17 +1,21 @@
 /**
- * Devanagari -> Latin transliteration tuned for Indian names as they are
- * written on government forms (Kamla, Ramesh, Mohammad), with Hindi schwa
- * deletion. It is a fallback: with a key, Sarvam's transliteration is used.
+ * Indian scripts -> Latin transliteration tuned for names as they are written
+ * on government forms (Kamla, Ramesh, Mohammad, Murugan, Geetha). Every script
+ * is first mapped to Devanagari (see indic.ts); North Indian scripts get Hindi
+ * schwa deletion, Dravidian scripts keep the inherent vowel and use South
+ * Indian spellings (dental t -> "th", long ee/oo kept). It is a fallback:
+ * with a key, the AI engines romanise names.
  */
+import { asciiDigits, DRAVIDIAN, hasIndic, scriptOf, toDevanagari, type Script } from "./indic";
 
 const VOWELS: Record<string, string> = {
   "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri",
-  "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o",
+  "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ऎ": "e", "ऒ": "o", "ऍ": "e",
 };
 
 const MATRAS: Record<string, string> = {
   "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
-  "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e",
+  "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e", "ॆ": "e", "ॊ": "o", "ॄ": "ri",
 };
 
 const CONSONANTS: Record<string, string> = {
@@ -21,7 +25,7 @@ const CONSONANTS: Record<string, string> = {
   "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
   "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
   "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh",
-  "ष": "sh", "स": "s", "ह": "h", "ळ": "l",
+  "ष": "sh", "स": "s", "ह": "h", "ळ": "l", "ऩ": "n", "ऱ": "r", "ऴ": "zh",
   "क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "ड़": "d", "ढ़": "rh", "फ़": "f", "य़": "y",
 };
 
@@ -39,15 +43,17 @@ const CHANDRABINDU = "ँ";
 const VISARGA = "ः";
 const NUKTA = "़";
 
-type Unit = { kind: "C"; c: string; vowel: string | null; halant: boolean } | { kind: "V"; v: string } | { kind: "X"; s: string };
+type Unit = { kind: "C"; c: string; dev: string; vowel: string | null; halant: boolean } | { kind: "V"; v: string } | { kind: "X"; s: string };
 
 export function hasDevanagari(s: string): boolean {
   return /[ऀ-ॿ]/.test(s);
 }
 
-/** Converts Devanagari digits to ASCII digits. */
+export { hasIndic };
+
+/** Converts the digits of every Indian script (०-९, ০-৯, ௦-௯, …) to ASCII digits. */
 export function normalizeDigits(s: string): string {
-  return s.replace(/[०-९]/g, (d) => DIGITS[d] ?? d);
+  return asciiDigits(s);
 }
 
 function parseWord(word: string): Unit[] {
@@ -60,7 +66,7 @@ function parseWord(word: string): Unit[] {
       i++;
     }
     if (CONSONANTS[ch]) {
-      units.push({ kind: "C", c: CONSONANTS[ch], vowel: "a", halant: false });
+      units.push({ kind: "C", c: CONSONANTS[ch], dev: ch, vowel: "a", halant: false });
     } else if (MATRAS[ch]) {
       const last = units[units.length - 1];
       if (last && last.kind === "C") last.vowel = MATRAS[ch];
@@ -113,9 +119,39 @@ function applySchwaDeletion(units: Unit[]): void {
     const afterNext = units[k + 2];
     const prevHasVowel = hasVowelSound(prev) || (prev.kind === "X" && prev.s === "n");
     const nextIsCV = next?.kind === "C" && next.vowel !== null && !next.halant;
-    if (prevHasVowel && nextIsCV && afterNext?.kind !== "X") {
+    // Also before a consonant + r/y/v cluster: गुरप्रीत → Gurpreet, रामप्रसाद → Ramprasad.
+    const nextIsCluster = next?.kind === "C" && next.halant && afterNext?.kind === "C" && afterNext.vowel !== null && ["r", "y", "v"].includes(afterNext.c);
+    if (prevHasVowel && (nextIsCV || nextIsCluster) && afterNext?.kind !== "X") {
       u.vowel = null;
     }
+  }
+}
+
+const NASALS = new Set(["ङ", "ञ", "ण", "न", "म", "ऩ"]);
+
+function vowelish(u: Unit | undefined): boolean {
+  return !!u && (u.kind === "V" || (u.kind === "C" && u.vowel !== null));
+}
+
+/**
+ * Tamil has one letter for k/g, ch/s, t/d, p/b; the sound depends on position
+ * (முருகன் = Murugan, செல்வம் = Selvam, அன்பு = Anbu). Dental t is spelt "th"
+ * in all South Indian names (Geetha, Karthik).
+ */
+function applyDravidian(units: Unit[], script: Script): void {
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    if (u.kind !== "C") continue;
+    if (u.dev === "त") u.c = "th";
+    if (script !== "Taml") continue;
+    const prev = units[i - 1];
+    const afterVowel = vowelish(prev);
+    const afterNasal = (prev?.kind === "C" && prev.halant && NASALS.has(prev.dev)) || (prev?.kind === "X" && prev.s === "n");
+    const voiced = u.vowel !== null; // a word-final (virama) consonant stays unvoiced
+    if (u.dev === "क" && voiced && (afterVowel || afterNasal)) u.c = "g";
+    else if (u.dev === "च") u.c = i === 0 || afterVowel ? "s" : afterNasal ? "j" : "ch";
+    else if (u.dev === "ट" && voiced && (afterVowel || afterNasal)) u.c = "d";
+    else if (u.dev === "प" && afterNasal) u.c = "b";
   }
 }
 
@@ -130,7 +166,8 @@ function render(units: Unit[]): string {
 }
 
 /** Name-style romanisation: long vowels shortened the way names are usually spelt. */
-function nameStyle(latin: string): string {
+function nameStyle(latin: string, script: Script = "Deva"): string {
+  if (DRAVIDIAN.has(script)) return latin.replace(/aa/g, "a").replace(/thth/g, "th").replace(/w/g, "v");
   return latin
     .replace(/aa/g, "a")
     .replace(/ee(?=.)/g, "i")
@@ -141,18 +178,20 @@ function nameStyle(latin: string): string {
 }
 
 export function transliterateWord(word: string, style: "name" | "plain" = "plain"): string {
-  if (!hasDevanagari(word)) return word;
-  const units = parseWord(word);
-  applySchwaDeletion(units);
+  if (!hasIndic(word)) return word;
+  const script = scriptOf(word);
+  const units = parseWord(script === "Deva" ? word : toDevanagari(word));
+  if (DRAVIDIAN.has(script)) applyDravidian(units, script);
+  else applySchwaDeletion(units);
   const latin = render(units);
-  return style === "name" ? nameStyle(latin) : latin;
+  return style === "name" ? nameStyle(latin, script) : latin;
 }
 
-/** Transliterates every Devanagari word in a string, leaving Latin text alone. */
+/** Transliterates every word in any Indian script, leaving Latin text alone. */
 export function transliterate(text: string, style: "name" | "plain" = "plain"): string {
   return text
     .split(/(\s+)/)
-    .map((w) => (hasDevanagari(w) ? transliterateWord(w, style) : w))
+    .map((w) => (hasIndic(w) ? transliterateWord(w, style) : w))
     .join("");
 }
 
@@ -173,7 +212,7 @@ export function toTitleCase(s: string): string {
     .join(" ");
 }
 
-/** Devanagari or Latin name -> "Title Case" Latin name as forms expect. */
+/** Name in any Indian script or Latin -> "Title Case" Latin name as forms expect. */
 export function romanizeName(name: string): string {
   return toTitleCase(transliterate(name.trim(), "name"));
 }

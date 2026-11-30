@@ -1,5 +1,6 @@
 /**
- * Rule-based Hindi / Hinglish extractor.
+ * Rule-based extractor for Hindi / Hinglish and 10 other Indian languages
+ * (see lexicon.ts).
  *
  * Runs in a few milliseconds, so it is called on every partial transcript while
  * the applicant is still speaking (fields fill live). With an LLM key, a
@@ -7,7 +8,9 @@
  */
 import type { Extraction, ExtractionTag, Recipe } from "../types";
 import { canon, findNumberRuns, parseNumberTokens } from "../text/numbers";
-import { hasDevanagari, normalizeDigits, romanizeName, transliterateWord } from "../text/transliterate";
+import { hasIndic, normalizeDigits, romanizeName, transliterateWord } from "../text/transliterate";
+import { hasNonDevanagariIndic } from "../text/indic";
+import { LEXICON } from "./lexicon";
 
 interface Token {
   raw: string;
@@ -16,15 +19,18 @@ interface Token {
 }
 
 function tokenize(text: string): Token[] {
-  return normalizeDigits(text)
-    .replace(/[।,.!?;:"“”()]/g, " ")
+  return normalizeDigits(text.normalize("NFC"))
+    .replace(/[।॥,.!?;:"“”()]/g, " ")
     .split(/\s+/)
     .filter(Boolean)
     .map((raw) => {
-      const latin = hasDevanagari(raw) ? transliterateWord(raw) : raw;
+      const latin = hasIndic(raw) ? transliterateWord(raw) : raw;
       return { raw, latin, c: canon(latin) };
     });
 }
+
+/** Other scripts are matched exactly: their short romanised forms collide across languages. */
+const exact = (s: string) => hasNonDevanagariIndic(s);
 
 type FieldKind = "name" | "date" | "number" | "digits" | "ifsc" | "money" | "place" | "text" | "percent" | "age";
 
@@ -51,6 +57,11 @@ const TRIGGERS: Trigger[] = [
   { field: "institute", kind: "text", phrases: ["college ka naam", "school ka naam", "college", "कॉलेज का नाम", "कॉलेज"] },
 ];
 
+// Merge the other languages' trigger phrases into the Hindi triggers.
+for (const lex of Object.values(LEXICON)) {
+  for (const t of TRIGGERS) t.phrases.push(...(lex.triggers[t.field as keyof typeof lex.triggers] ?? []));
+}
+
 /** Words that end a value or carry no information. */
 const STOP = new Set(
   [
@@ -62,9 +73,28 @@ const STOP = new Set(
   ].map(canon),
 );
 
+const STOP_RAW = new Set<string>();
+for (const lex of Object.values(LEXICON))
+  for (const w of lex.stops) {
+    const k = w.normalize("NFC");
+    if (exact(k)) STOP_RAW.add(k);
+    else STOP.add(canon(k));
+  }
+
 const FILLERS = new Set(["matlab", "woh", "vo", "haan toh", "acha", "achha", "umm", "hmm", "uh", "मतलब", "अच्छा", "वो"].map(canon));
 
 const NEGATIONS = new Set(["nahi", "nahin", "nai", "no", "sorry", "galat", "नहीं", "नही", "सॉरी", "गलत"].map(canon));
+const NEG_RAW = new Set<string>();
+for (const lex of Object.values(LEXICON))
+  for (const w of lex.negations) {
+    const k = w.normalize("NFC");
+    if (exact(k)) NEG_RAW.add(k);
+    else NEGATIONS.add(canon(k));
+  }
+
+const isStop = (t: Token) => (exact(t.raw) ? STOP_RAW.has(t.raw) : STOP.has(t.c));
+const isNeg = (t: Token) => (exact(t.raw) ? NEG_RAW.has(t.raw) : NEGATIONS.has(t.c));
+const isFiller = (t: Token) => !exact(t.raw) && FILLERS.has(t.c);
 
 const MONTHS: [string[], number][] = [
   [["january", "janvari", "jan", "जनवरी"], 1], [["february", "farvari", "feb", "फ़रवरी", "फरवरी"], 2], [["march", "march", "मार्च"], 3],
@@ -74,6 +104,16 @@ const MONTHS: [string[], number][] = [
 ];
 const MONTH_MAP = new Map<string, number>();
 MONTHS.forEach(([names, n]) => names.forEach((m) => MONTH_MAP.set(canon(m), n)));
+const MONTH_RAW = new Map<string, number>();
+for (const lex of Object.values(LEXICON))
+  lex.months.forEach((m, i) => {
+    const k = m.normalize("NFC");
+    if (exact(k)) MONTH_RAW.set(k, i + 1);
+    else if (canon(k).length >= 3 && !MONTH_MAP.has(canon(k))) MONTH_MAP.set(canon(k), i + 1);
+  });
+const monthOf = (t: Token) => (exact(t.raw) ? MONTH_RAW.get(t.raw) : MONTH_MAP.get(t.c));
+
+const MONTHLY = ["mahina", "mahine", "monthly", "per month", "महीना", "महीने", "मासिक", ...Object.values(LEXICON).flatMap((l) => l.monthly)];
 
 export const BANKS: { name: string; keys: string[] }[] = [
   { name: "State Bank of India", keys: ["sbi", "state bank", "एसबीआई", "स्टेट बैंक"] },
@@ -97,8 +137,8 @@ const CATEGORIES: { value: string; keys: string[] }[] = [
 ];
 
 const GENDERS: { value: string; keys: string[] }[] = [
-  { value: "F", keys: ["mahila", "aurat", "female", "stri", "ladki", "महिला", "औरत", "स्त्री", "लड़की"] },
-  { value: "M", keys: ["purush", "aadmi", "male", "ladka", "पुरुष", "आदमी", "लड़का"] },
+  { value: "F", keys: ["mahila", "aurat", "female", "stri", "ladki", "महिला", "औरत", "स्त्री", "लड़की", ...Object.values(LEXICON).flatMap((l) => l.female)] },
+  { value: "M", keys: ["purush", "aadmi", "male", "ladka", "पुरुष", "आदमी", "लड़का", ...Object.values(LEXICON).flatMap((l) => l.male)] },
 ];
 
 const COURSES: { value: string; keys: string[] }[] = [
@@ -111,18 +151,22 @@ const COURSES: { value: string; keys: string[] }[] = [
   { value: "Class 12", keys: ["12th", "barahvi", "बारहवीं", "class 12"] },
 ];
 
-/** Splits a phrase into canonical token keys for matching. */
-function phraseKey(p: string): string[] {
-  return tokenize(p).map((t) => t.c);
+/** Splits a phrase into token keys for matching. */
+function phraseKey(p: string): Token[] {
+  return tokenize(p);
+}
+
+function tokenMatches(t: Token, k: Token): boolean {
+  return exact(k.raw) ? t.raw === k.raw : t.c === k.c;
 }
 
 const TRIGGER_KEYS = TRIGGERS.flatMap((t) => t.phrases.map((p) => ({ trigger: t, key: phraseKey(p) })))
   // Longest phrases first so "pita ka naam" wins over "naam".
   .sort((a, b) => b.key.length - a.key.length);
 
-function matchAt(tokens: Token[], i: number, key: string[]): boolean {
+function matchAt(tokens: Token[], i: number, key: Token[]): boolean {
   if (i + key.length > tokens.length) return false;
-  for (let k = 0; k < key.length; k++) if (tokens[i + k].c !== key[k]) return false;
+  for (let k = 0; k < key.length; k++) if (!tokenMatches(tokens[i + k], key[k])) return false;
   return true;
 }
 
@@ -161,11 +205,11 @@ function segment(tokens: Token[]): Segment[] {
 function afterCorrection(region: Token[]): { region: Token[]; corrected: Token[] | null } {
   let last = -1;
   region.forEach((t, i) => {
-    if (NEGATIONS.has(t.c)) last = i;
+    if (isNeg(t)) last = i;
   });
   if (last < 0) return { region, corrected: null };
-  const after = region.slice(last + 1).filter((t) => !NEGATIONS.has(t.c));
-  const before = region.slice(0, last).filter((t) => !NEGATIONS.has(t.c));
+  const after = region.slice(last + 1).filter((t) => !isNeg(t));
+  const before = region.slice(0, last).filter((t) => !isNeg(t));
   if (after.length === 0) return { region: before, corrected: null };
   return { region: after, corrected: before };
 }
@@ -173,7 +217,7 @@ function afterCorrection(region: Token[]): { region: Token[]; corrected: Token[]
 function cleanName(region: Token[]): Token[] {
   const out: Token[] = [];
   for (const t of region) {
-    if (STOP.has(t.c) || FILLERS.has(t.c)) {
+    if (isStop(t) || isFiller(t)) {
       if (out.length) break; // a stop word after the name ends it
       continue;
     }
@@ -190,11 +234,11 @@ function parseDate(region: Token[]): string | null {
   const m = normalizeDigits(raw).match(/(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(\d{4})/);
   if (m) return iso(+m[3], +m[2], +m[1]);
   // "14 March 1962", "chaudah march unnis sau baasath"
-  const monthIdx = region.findIndex((t) => MONTH_MAP.has(t.c));
+  const monthIdx = region.findIndex((t) => monthOf(t) !== undefined);
   if (monthIdx >= 0) {
     const day = parseNumberTokens(region.slice(Math.max(0, monthIdx - 2), monthIdx).map((t) => t.raw));
     const year = parseNumberTokens(region.slice(monthIdx + 1, monthIdx + 6).map((t) => t.raw));
-    const month = MONTH_MAP.get(region[monthIdx].c)!;
+    const month = monthOf(region[monthIdx])!;
     if (year && year > 1900) return iso(year, month, day && day <= 31 ? day : 1);
   }
   // Year only: "1956", "unnis sau chhappan"
@@ -267,6 +311,8 @@ function snapToVocabulary(value: string, vocabulary: string[]): string {
 
 export interface ExtractOptions {
   vocabulary?: string[];
+  /** Expected language (BCP-47). Optional: every language's words are always recognised. */
+  lang?: string;
   /** Only these field keys are returned (the active recipe's fields). */
   allowed?: Set<string>;
 }
@@ -283,7 +329,7 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
     if (prev && prev.value !== value) tags.push({ kind: "correction", field, from: prev.value, to: value });
   };
 
-  const fillerCount = tokens.filter((t) => FILLERS.has(t.c)).length;
+  const fillerCount = tokens.filter(isFiller).length;
   if (fillerCount) tags.push({ kind: "filler-removed", count: fillerCount });
 
   for (const seg of segment(tokens)) {
@@ -302,7 +348,8 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
           confidence = name.length >= 2 ? 0.86 : 0.7;
           if (field === "name" || field === "fatherName") {
             const hi = name.map((t) => t.raw).join(" ");
-            if (hasDevanagari(hi)) put(`${field}Hi`, hi, 0.9);
+            // Native-script name (any Indian script) for the read-back.
+            if (hasIndic(hi)) put(`${field}Hi`, hi, 0.9);
           }
         }
         if (corrected) {
@@ -338,7 +385,7 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
       case "money": {
         const n = parseNumberTokens(region.map((t) => t.raw));
         if (n !== null && n > 0) {
-          const monthly = findPhrase(region, ["mahina", "mahine", "monthly", "per month", "महीना", "महीने", "मासिक"]) >= 0;
+          const monthly = findPhrase(region, MONTHLY) >= 0;
           value = String(monthly ? n * 12 : n);
           confidence = 0.82;
         }
@@ -367,7 +414,7 @@ export function extractFields(transcript: string, opts: ExtractOptions = {}): Ex
         if (seg.trigger.phrases[0].includes("naam") && region.length) {
           value = romanizeName(cleanName(region).map((t) => t.raw).join(" "));
         } else {
-          const before = tokens.slice(Math.max(0, seg.triggerAt - 2), seg.triggerAt).filter((t) => !STOP.has(t.c));
+          const before = tokens.slice(Math.max(0, seg.triggerAt - 2), seg.triggerAt).filter((t) => !isStop(t));
           const after = cleanName(region).slice(0, 1);
           const words = [...before.map((t) => t.raw), "College", ...after.map((t) => t.raw)];
           value = romanizeName(words.join(" "));
