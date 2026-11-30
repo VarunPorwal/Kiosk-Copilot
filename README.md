@@ -1,10 +1,14 @@
 # Kiosk Copilot — *Bolo, form bhar jaayega.*
 
-**The voice copilot for India's form-filling counters.** The applicant speaks in Hindi or Hinglish, the operator reviews *verified* fields, Rejection Guard catches mistakes before Submit, the applicant hears the form read back in Hindi, and one click fills the portal.
+**The multilingual voice copilot for the operators who fill India's government forms for others — and get them approved the first time.**
 
-> Wispr Flow lets professionals stop typing for themselves. Kiosk Copilot lets operators stop typing for others.
+The operator asks, the applicant answers in their own language, fields fill live, Rejection Guard catches mistakes before Submit, the applicant confirms a read-back in their language, and one click fills the portal. A human always submits.
 
-![Landing](docs/screenshots/landing.png)
+- **Live demo:** _add Vercel link_
+- **Video:** _add YouTube link_
+- **Product doc:** idea, features, submission plan and finale build (shared separately)
+
+![Landing](docs/screenshots/landing.jpg)
 
 ## Run it (one command, no keys)
 
@@ -12,85 +16,49 @@
 docker compose up --build
 ```
 
-Open **http://localhost:3000**. The app starts and works fully **without a `.env` file**: voice runs on the browser's speech recognition and the instant built-in Hinglish extractor. Use **Chrome or Edge** for live voice.
+Open **http://localhost:3000**, then **/app** for the counter. It runs fully **without a `.env` file** on free in-browser engines. Use Chrome or Edge for voice.
 
-Optional premium engines: copy `.env.example` to `.env` and add keys.
+Optional keys (copy `.env.example` to `.env`):
 
 | Variable | Unlocks |
 | --- | --- |
-| `SARVAM_API_KEY` | Accurate Hindi / Hinglish speech-to-text and a natural Hindi read-back voice |
-| `ANTHROPIC_API_KEY` | Claude refine pass (speech → verified fields) and document photo reading |
+| `SARVAM_API_KEY` | Accurate speech-to-text in Indian languages and natural read-back voice |
+| `GEMINI_API_KEY` | Speech → verified fields, document photo reading |
+| `ANTHROPIC_API_KEY` | Optional alternative for understanding and documents |
 
-Keys are read only on the server and never reach the browser. A per-IP rate limit and a daily cap protect a public deployment; when the cap is reached the app falls back to the built-in engines automatically.
+Keys stay on the server. A per-IP limit and a daily cap (`DAILY_REQUEST_CAP`) protect a public link; the app falls back to the free engines automatically.
 
-### Without Docker
+Without Docker: `npm ci` → `npm run dev`. Tests: `npm test` (89 unit tests), `npm run e2e`, `npm run eval` (field accuracy, writes `docs/eval.md`).
 
-```bash
-npm ci
-npm run dev        # http://localhost:3000
-npm test           # 21 core unit tests
-npm run e2e        # golden-path browser test (dev server running)
-```
+## Try the golden path
 
-## Try the 90-second golden path
+1. Open **/app**, pick **पेंशन**. Optionally press **A** → *Demo card (synthetic)* to scan a demo Aadhaar.
+2. Press **Space** once and hold a natural conversation: the operator asks "नाम बताइए", "जन्म तिथि?", "आमदनी कितनी है?" in any order, the applicant answers. The asked field glows and fills live; the mic closes when the form is complete. No mic? Click *Play a sample … counter conversation*.
+3. **Rejection Guard** flags the passbook name vs Aadhaar → one-click fix.
+4. Press **R** → Hindi read-back → say "हाँ" (saved as proof).
+5. Press **F** → the practice portal fills; type the captcha and Submit. The application lands in the **Tracker**.
 
-1. Open **/app** (the Counter).
-2. Press **A** → *Demo card (synthetic)* — name, date of birth and address arrive from the Aadhaar Secure QR with an **Aadhaar** source tag.
-3. Press **Space** and speak, e.g. *“मेरा मोबाइल नंबर 98270 41563 है, बैंक एसबीआई आष्टा, खाता नंबर 30124578901, पासबुक में नाम कमला बाई वर्मा, साल की आमदनी पच्चीस हज़ार, नहीं नहीं, अट्ठाईस हज़ार”*. Fields fill **while you speak**; the self-correction is caught. No mic? Click *Play a sample Hindi utterance*.
-4. **Rejection Guard** turns red: the passbook name is spelt differently from Aadhaar. Click **आधार वाली स्पेलिंग लगाएँ** — it turns green.
-5. Press **R** — the application is read back in Hindi, field by field; answer *“हाँ”*.
-6. Press **F** — the practice portal fills itself. Type the captcha and click **Submit**.
-7. The application number is saved to the **Tracker**; save the family (with consent) and the next form for them takes seconds (**/** to find a family).
+![Counter](docs/screenshots/counter.jpg)
 
-![Counter](docs/screenshots/counter-guard.png)
+## Features
 
-## Fill real portals: the Chrome extension
-
-The counter fills the practice portal directly. For any other portal, use the side-panel extension in [`extension/`](extension):
-
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
-2. In the counter, capture the applicant as usual, then click the **side-panel icon** next to *सुनाएँ* (it appears once the extension is installed).
-3. Open the portal in another tab, click the Kiosk Copilot toolbar icon, and press **Fill this page**.
-
-The extension matches fields by their labels, ids and placeholders in English and Hindi, including table layouts. It never touches captcha, OTP, password, upload or "confirm account" fields. Any field it can't place can be copied with one click.
-
-## What's inside
-
-| Area | Highlights |
-| --- | --- |
-| **Voice intake** | Live captions, fields fill on partial transcripts, spoken Hindi numbers (“pachchees hazaar”), self-corrections (“nahi nahi”), filler removal, follow-up questions for missing fields |
-| **Verified identity** | Aadhaar Secure QR decoding (camera / upload); only the last 4 digits kept; source chip and confidence ring on every field; voice never overwrites Aadhaar |
-| **Rejection Guard** | Formats (IFSC, mobile, PIN, account), eligibility (age, income, category), cross-document name match with Jaro-Winkler, required documents; one-click fixes; logged overrides |
-| **Read-back** | Hindi read-back with karaoke highlighting; dates, money and digits spoken naturally; voice confirmation |
-| **Fill engine** | React-safe native setters, selects, radios, dates; visible fill sweep; captcha, OTP, uploads and Submit always stay human |
-| **Family vault** | AES-256-GCM with a non-extractable device key in IndexedDB; consent-gated; voice search; eligibility suggestions |
-| **Queue pre-fill** | Shop QR → applicant speaks on their phone → draft appears on the operator's board in real time (SSE) |
-| **Business console** | Forms per day, minutes per form, rejections prevented by reason, earnings |
-| **Photo tool** | Crop, resize and compress to portal limits, in the browser |
+- **Conversation voice intake** — operator asks, applicant answers, any order; self-corrections, spoken numbers, Hinglish.
+- **11 languages, auto-detected** — Hindi, Marathi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia, English.
+- **Aadhaar Secure QR** — verified name, DOB, gender, address; only the last 4 digits kept.
+- **Rejection Guard** — eligibility, formats, documents, Indian name matching (Kamla Bai ↔ Kamlabai, Mohd ↔ Mohammad), year-of-birth policy.
+- **Document Doctor** (`/app/doctor`) — mismatches across a family's documents and what to fix first, where.
+- **Read-back with proof** — in the applicant's language; their spoken "हाँ" saved with time and fingerprint.
+- **Family vault, tracker, WhatsApp updates, eligibility advisor, queue pre-fill, business console, photo formatter.**
+- **Chrome extension (MVP)** in [`extension/`](extension) — stays synced with the counter and fills other portal tabs by matching labels. Load it via `chrome://extensions` → Developer mode → Load unpacked.
 
 ## Architecture
 
-- **Next.js 15 (App Router) + TypeScript**, Tailwind CSS v4, Framer Motion, Radix, Recharts.
-- `src/core` — framework-free engine (extractor, recipes, guard, Aadhaar QR, read-back, fill). Shared by the app, API routes and tests.
-- `src/server` — provider config, rate limiting, Claude client, queue store.
-- `src/app/api` — `health`, `stt`, `tts`, `extract`, `vision`, `queue`.
-- **No database server.** Citizen data is local-first and encrypted in the operator's browser; the queue is in memory.
+Next.js 15 + TypeScript, Tailwind, Framer Motion. `src/core` holds the framework-free engine (extractor, recipes, Rejection Guard, name matching, Aadhaar QR, read-back, fill). `src/app/api` proxies Sarvam and Gemini with fallbacks. **No database server**: citizen data is encrypted in the operator's browser (AES-256 device key).
 
-**Speed design:** the instant extractor runs in milliseconds on every partial transcript, so fields appear while the applicant is still talking. The Claude refine pass runs once in the background and only upgrades fields. Read-back audio is prefetched while Rejection Guard is resolved.
+## Finale build
 
-## What it depends on
-
-| Dependency | Used for | If it gets costly or stops |
-| --- | --- | --- |
-| Browser Web Speech API | Free live captions | Typed input always works; Sarvam / Bhashini for production |
-| Sarvam AI | Hindi STT and TTS | Bhashini's government-hosted models; self-hosted open Indic ASR |
-| Claude (Anthropic) | Refining fields, reading documents | Built-in rule extractor covers the top forms with no model |
+The demo counter shows the full flow. At the finale, the **Chrome extension becomes the product**: an always-on copilot on every government portal (like Wispr Flow's bar) that scans the page, listens, checks and fills that tab — with a growing recipe library and an outcome loop that teaches Rejection Guard. See [`BUILD_STATUS.md`](BUILD_STATUS.md).
 
 ## Honest notes
 
-- The **practice portal** is a generic demo form, not a government website. Real portals are filled through recipes and the Chrome extension (roadmap).
-- Eligibility thresholds are **demo values** and must be checked against current state notifications.
-- All names and records in the demo are **synthetic**. The demo Aadhaar QR has no valid UIDAI signature.
-- Chrome's speech recognition sends audio to Google's speech service; use the Sarvam engine where data must stay with Indian providers.
-
-See [`BUILD_STATUS.md`](BUILD_STATUS.md) for what is built and what remains.
+The practice portal is a generic demo form, not a government site. Eligibility thresholds are demo values. All demo names and records are synthetic. Chrome's free speech engine uses Google's service; Sarvam is the India-first path.
