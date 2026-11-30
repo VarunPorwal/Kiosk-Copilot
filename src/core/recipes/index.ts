@@ -86,8 +86,9 @@ const FORMAT_RULES: Rule[] = [
     reason: { hi: "खाता नंबर 9 से 18 अंकों का होना चाहिए", en: "Account number must be 9 to 18 digits" } },
   { id: "aadhaar-last4", type: "regex", field: "aadhaarLast4", pattern: "^\\d{4}$", severity: "fail", fix: "digitsOnly",
     reason: { hi: "आधार के अंतिम 4 अंक चाहिए", en: "Need the last 4 digits of Aadhaar" } },
-  { id: "dob-full", type: "regex", field: "dob", pattern: "^\\d{4}-\\d{2}-\\d{2}$", severity: "warn",
-    reason: { hi: "सिर्फ जन्म का साल मिला है — पूरी तारीख आधार से मिलाएँ", en: "Only the birth year is known — confirm the full date from Aadhaar" } },
+  // Year-only DOB is handled by each recipe's yobOnly policy in Guard; this only catches malformed dates.
+  { id: "dob-format", type: "regex", field: "dob", pattern: "^\\d{4}(-\\d{2}-\\d{2})?$", severity: "warn",
+    reason: { hi: "जन्म तिथि का फॉर्मेट सही नहीं है — दिन/महीना/साल दोबारा देखें", en: "Date of birth is not a valid date — check day, month and year" } },
 ];
 
 const NAME_MATCH: Rule = {
@@ -103,6 +104,7 @@ export const pension: Recipe = {
   portalPath: "/portal/pension",
   signature: ["applicant_name", "ifsc", "account_holder"],
   fee: 50,
+  policies: { yobOnly: "first-of-january" },
   fields: [F.name, F.fatherName, F.dob, F.gender, F.mobile, F.aadhaarLast4, F.village, F.district, F.pin, F.bankName, F.accountNumber, F.ifsc, F.accountHolderName, F.annualIncome],
   documents: [D.aadhaar, D.passbook, D.ageProof, D.ration],
   rules: [
@@ -126,6 +128,7 @@ export const scholarship: Recipe = {
   portalPath: "/portal/scholarship",
   signature: ["applicant_name", "institute", "marks"],
   fee: 60,
+  policies: { yobOnly: "ask" },
   fields: [F.name, F.fatherName, F.dob, F.gender, F.category, F.mobile, F.aadhaarLast4, F.district, F.institute, F.course, F.marks, F.annualIncome, F.bankName, F.accountNumber, F.ifsc, F.accountHolderName],
   documents: [D.aadhaar, D.marksheet, D.casteCert, D.incomeCert, D.feeReceipt, D.passbook],
   rules: [
@@ -150,6 +153,7 @@ export const incomeCertificate: Recipe = {
   portalPath: "/portal/income",
   signature: ["applicant_name", "purpose"],
   fee: 30,
+  policies: { yobOnly: "allow" },
   fields: [F.name, F.fatherName, F.dob, F.gender, F.mobile, F.aadhaarLast4, F.village, F.district, F.pin, F.annualIncome, F.purpose],
   documents: [D.aadhaar, D.ration, D.photo],
   rules: [

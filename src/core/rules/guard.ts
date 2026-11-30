@@ -4,7 +4,8 @@
  * on every field change.
  */
 import type { FieldMap, GuardIssue, GuardResult, Recipe, Rule } from "../types";
-import { compactName, jaroWinkler, normalizeName } from "./similarity";
+import { normalizeName } from "./similarity";
+import { compareNames } from "./names";
 
 export function ageFrom(dob: string | undefined, today = new Date()): number | null {
   if (!dob) return null;
@@ -65,13 +66,16 @@ function checkRule(rule: Rule, fields: FieldMap, documents: Set<string>): GuardI
       const vb = valueOf(fields, b);
       if (!va || !vb) return null;
       if (normalizeName(va) === normalizeName(vb)) return null;
-      const score = jaroWinkler(compactName(va), compactName(vb));
+      const cmp = compareNames(va, vb);
+      if (cmp.match === "same") return null;
       const fromAadhaar = fields[a]?.source === "aadhaar";
       const patch = { [b]: va };
-      if (score >= rule.threshold) {
+      const why = (lang: "en" | "hi") => (cmp.reasons.length ? ` (${cmp.reasons.map((r) => r[lang]).join("; ")})` : "");
+      if (cmp.match === "variant") {
         return {
           ...base,
           field: b,
+          reason: { hi: `${rule.reason.hi}${why("hi")}`, en: `${rule.reason.en}${why("en")}` },
           fix: {
             label: fromAadhaar ? { hi: "आधार वाली स्पेलिंग लगाएँ", en: "Use the Aadhaar spelling" } : { hi: "एक जैसा नाम करें", en: "Make the names match" },
             patch,
@@ -81,12 +85,43 @@ function checkRule(rule: Rule, fields: FieldMap, documents: Set<string>): GuardI
       return {
         ...base,
         field: b,
-        reason: { hi: "पासबुक और आधार पर अलग-अलग नाम हैं — क्या खाता किसी और का है?", en: "Passbook and Aadhaar show different names — is this someone else's account?" },
+        reason: {
+          hi: `पासबुक और आधार पर अलग-अलग नाम हैं — क्या खाता किसी और का है?${why("hi")}`,
+          en: `Passbook and Aadhaar show different names — is this someone else's account?${why("en")}`,
+        },
       };
     }
     case "docRequired":
       return documents.has(rule.doc) ? null : { ...base };
   }
+}
+
+/** Year-of-birth-only DOB (common on elderly applicants' Aadhaar), handled per the recipe's policy. */
+function yobOnlyIssue(recipe: Recipe, dob: string | undefined): GuardIssue | null {
+  if (!dob || !/^\d{4}$/.test(dob)) return null;
+  const policy = recipe.policies?.yobOnly ?? "ask";
+  if (policy === "allow") return null;
+  if (policy === "first-of-january") {
+    return {
+      ruleId: "dob-full",
+      severity: "warn",
+      field: "dob",
+      reason: {
+        hi: `आधार में सिर्फ जन्म का साल (${dob}) है — पोर्टल को पूरी तारीख चाहिए; नीति: 1 जनवरी`,
+        en: `Aadhaar has only the birth year (${dob}) — the portal needs a full date; policy: 1 January`,
+      },
+      fix: { label: { hi: `1 जनवरी ${dob} लगाएँ`, en: `Use 1 Jan ${dob}` }, patch: { dob: `${dob}-01-01` } },
+    };
+  }
+  return {
+    ruleId: "dob-full",
+    severity: "warn",
+    field: "dob",
+    reason: {
+      hi: `सिर्फ जन्म का साल (${dob}) पता है — आवेदक से पूरी तारीख पूछें या कोई दूसरा दस्तावेज़ देखें`,
+      en: `Only the birth year (${dob}) is known — ask the applicant or check another document for the full date`,
+    },
+  };
 }
 
 export function runGuard(recipe: Recipe, fields: FieldMap, documents: Iterable<string> = []): GuardResult {
@@ -97,6 +132,8 @@ export function runGuard(recipe: Recipe, fields: FieldMap, documents: Iterable<s
     const issue = checkRule(rule, fields, docs);
     if (issue) issues.push(issue);
   }
+  const yob = yobOnlyIssue(recipe, valueOf(fields, "dob"));
+  if (yob) issues.push(yob);
   // Fails first, then warnings; stable within each.
   issues.sort((x, y) => (x.severity === y.severity ? 0 : x.severity === "fail" ? -1 : 1));
   const verdict = issues.some((i) => i.severity === "fail") ? "red" : issues.length || missing.length ? "amber" : "green";

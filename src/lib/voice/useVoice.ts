@@ -47,6 +47,8 @@ export interface VoiceResult {
   ms: number;
   /** Language detected by the server engine (BCP-47), when it reports one. */
   language?: string;
+  /** The recorded audio of this utterance (when MediaRecorder is available). */
+  audio?: Blob;
 }
 
 export interface UseVoiceOptions {
@@ -115,18 +117,18 @@ export function useVoice({ lang = "hi-IN", sttLanguage, onPartial, onFinal }: Us
     const providers = await getProviders();
     const chunks = chunksRef.current;
     chunksRef.current = [];
-    if (providers.stt !== "browser" && chunks.length) {
+    const blob = chunks.length ? new Blob(chunks, { type: chunks[0].type || "audio/webm" }) : undefined;
+    if (providers.stt !== "browser" && blob) {
       setState("understanding");
-      const blob = new Blob(chunks, { type: chunks[0].type || "audio/webm" });
       const t0 = performance.now();
       const res = await transcribe(blob, sttLanguage ?? lang);
       if (res?.transcript) {
-        cbRef.current.onFinal?.({ transcript: res.transcript, engine: providers.stt, ms: Math.round(performance.now() - t0), language: res.language });
+        cbRef.current.onFinal?.({ transcript: res.transcript, engine: providers.stt, ms: Math.round(performance.now() - t0), language: res.language, audio: blob });
         setState("idle");
         return;
       }
     }
-    cbRef.current.onFinal?.({ transcript: browserText, engine: "browser", ms: 0 });
+    cbRef.current.onFinal?.({ transcript: browserText, engine: "browser", ms: 0, audio: blob });
     setState("idle");
   }, [lang, sttLanguage]);
 

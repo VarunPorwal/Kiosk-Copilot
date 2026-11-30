@@ -86,6 +86,11 @@ export interface Recipe {
   /** Typical operator fee in INR, used by the business console. */
   fee: number;
   media?: { photo?: { w: number; h: number; minKb: number; maxKb: number } };
+  /**
+   * What to do when only the year of birth is known (common for elderly
+   * applicants' Aadhaar). Demo policies; confirm with each portal.
+   */
+  policies?: { yobOnly?: "allow" | "first-of-january" | "ask" };
 }
 
 export interface GuardIssue {

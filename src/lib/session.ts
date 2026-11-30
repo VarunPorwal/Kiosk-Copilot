@@ -18,6 +18,20 @@ function saveLang(v: { lang: LangCode; autoDetect: boolean }) {
 
 export type Step = "identify" | "speak" | "documents" | "guard" | "readback" | "fill";
 
+/** Spoken confirmation of the read-back, kept as proof with the application. */
+export interface Confirmation {
+  at: number;
+  lang: string;
+  /** What the applicant said ("हाँ, सही है"). */
+  transcript: string;
+  /** The exact read-back lines that were played. */
+  readbackText: string;
+  /** SHA-256 (hex) of readbackText. */
+  readbackHash: string;
+  /** Recording of the confirmation (≤ ~300 KB); absent if too large or unavailable. */
+  audio?: Blob;
+}
+
 export interface Toast {
   id: number;
   text: string;
@@ -51,6 +65,8 @@ interface SessionState {
   /** Question that was pending when the current recording started. */
   pendingField: string | null;
   confirmed: boolean;
+  /** Proof that the applicant confirmed the read-back by voice. Cleared whenever fields change. */
+  confirmation: Confirmation | null;
   overrides: string[];
   filledAt: number | null;
   toasts: Toast[];
@@ -79,6 +95,7 @@ interface SessionState {
   setReading: (key: string | null) => void;
   setAwaiting: (key: string | null) => void;
   setConfirmed: (v: boolean) => void;
+  setConfirmation: (c: Confirmation | null) => void;
   addOverride: (reason: string) => void;
   setFilled: () => void;
   setMember: (memberId: string | null, householdId: string | null) => void;
@@ -121,7 +138,7 @@ export const useSession = create<SessionState>((set, get) => ({
   readingField: null,
   awaitingField: null,
   pendingField: null,
-  confirmed: false,
+  confirmed: false, confirmation: null,
   overrides: [],
   filledAt: null,
   toasts: [],
@@ -148,7 +165,7 @@ export const useSession = create<SessionState>((set, get) => ({
 
   setRecipe: (id) => {
     const s = get();
-    set({ recipeId: id, guard: guardFor(id, s.fields, s.documents), confirmed: false, filledAt: null });
+    set({ recipeId: id, guard: guardFor(id, s.fields, s.documents), confirmed: false, confirmation: null, filledAt: null });
   },
 
   beginUtterance: () => set((s) => ({ snapshot: s.fields, liveCaption: "", pendingField: s.awaitingField })),
@@ -158,7 +175,7 @@ export const useSession = create<SessionState>((set, get) => ({
     const base = s.snapshot ?? s.fields;
     const { fields, changed } = mergeFields(base, incoming, "voice");
     const really = changed.filter((k) => s.fields[k]?.value !== fields[k]?.value);
-    set({ fields, liveCaption: caption, changed: markChanged(s.changed, really), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false });
+    set({ fields, liveCaption: caption, changed: markChanged(s.changed, really), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false, confirmation: null });
   },
 
   applyFinal: (incoming, transcript, tags) => {
@@ -175,14 +192,14 @@ export const useSession = create<SessionState>((set, get) => ({
       changed: markChanged(s.changed, really),
       tags: [...s.tags, ...tags.map((tag) => ({ id: seq++, tag, at: now }))].slice(-12),
       guard: guardFor(s.recipeId, fields, s.documents),
-      confirmed: false,
+      confirmed: false, confirmation: null,
     });
   },
 
   applySource: (incoming, source) => {
     const s = get();
     const { fields, changed } = mergeFields(s.fields, incoming, source);
-    set({ fields, changed: markChanged(s.changed, changed), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false });
+    set({ fields, changed: markChanged(s.changed, changed), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false, confirmation: null });
     return changed;
   },
 
@@ -191,7 +208,7 @@ export const useSession = create<SessionState>((set, get) => ({
     const fields: FieldMap = { ...s.fields };
     if (!value) delete fields[key];
     else fields[key] = { value, source: "operator", confidence: 1, updatedAt: Date.now() };
-    set({ fields, changed: markChanged(s.changed, [key]), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false });
+    set({ fields, changed: markChanged(s.changed, [key]), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false, confirmation: null });
   },
 
   applyPatch: (patch) => {
@@ -201,7 +218,7 @@ export const useSession = create<SessionState>((set, get) => ({
       const prev = fields[k];
       fields[k] = { value: v, source: prev?.source === "aadhaar" ? "aadhaar" : "operator", confidence: 1, updatedAt: Date.now() };
     }
-    set({ fields, changed: markChanged(s.changed, Object.keys(patch)), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false });
+    set({ fields, changed: markChanged(s.changed, Object.keys(patch)), guard: guardFor(s.recipeId, fields, s.documents), confirmed: false, confirmation: null });
   },
 
   toggleDoc: (id) => {
@@ -217,7 +234,8 @@ export const useSession = create<SessionState>((set, get) => ({
 
   setReading: (key) => set({ readingField: key }),
   setAwaiting: (key) => set((st) => (st.awaitingField === key ? st : { awaitingField: key })),
-  setConfirmed: (v) => set({ confirmed: v }),
+  setConfirmed: (v) => set(v ? { confirmed: true } : { confirmed: false, confirmation: null }),
+  setConfirmation: (c) => set({ confirmation: c }),
   addOverride: (reason) => set((s) => ({ overrides: [...s.overrides, reason] })),
   setFilled: () => set({ filledAt: Date.now() }),
   setMember: (memberId, householdId) => set({ memberId, householdId }),
@@ -248,7 +266,7 @@ export const useSession = create<SessionState>((set, get) => ({
       readingField: null,
   awaitingField: null,
   pendingField: null,
-      confirmed: false,
+      confirmed: false, confirmation: null,
       overrides: [],
       filledAt: null,
       consent: false,

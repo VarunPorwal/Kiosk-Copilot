@@ -1,11 +1,38 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { CircleCheck, MessageCircle, Sparkles } from "lucide-react";
+import { CircleCheck, MessageCircle, Mic, Play, Sparkles } from "lucide-react";
 import { Button, Dialog } from "../ui";
 import type { FieldMap, Recipe } from "@/core/types";
 import { suggestSchemes } from "@/core/eligibility";
+import type { Confirmation } from "@/lib/session";
+
+/** "Applicant confirmed by voice · 12:41 · ▶ play" */
+function ConfirmationRow({ c }: { c: Confirmation | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!c?.audio) return;
+    const u = URL.createObjectURL(c.audio);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [c]);
+  if (!c) return <p className="mt-3 text-[12.5px] text-ink-faint">Not confirmed by voice</p>;
+  const time = new Date(c.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="mt-3 flex items-center gap-2 rounded-[12px] border border-ok/30 bg-surface px-3 py-2 text-[12.5px]">
+      <Mic size={14} className="shrink-0 text-ok" />
+      <span className="min-w-0 flex-1 truncate">
+        Applicant confirmed by voice · {time} · <span className="hindi text-ink-muted">“{c.transcript}”</span>
+      </span>
+      {url && (
+        <button type="button" onClick={() => void new Audio(url).play()} className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-brand hover:bg-brand-soft" aria-label="Play the confirmation">
+          <Play size={12} fill="currentColor" /> play
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function SubmitSheet({
   open,
@@ -15,6 +42,7 @@ export function SubmitSheet({
   fields,
   documents,
   seconds,
+  confirmation = null,
   alreadyInVault,
   onSaveFamily,
   onNext,
@@ -26,6 +54,7 @@ export function SubmitSheet({
   fields: FieldMap;
   documents: string[];
   seconds: number;
+  confirmation?: Confirmation | null;
   alreadyInVault: boolean;
   onSaveFamily: () => Promise<void>;
   onNext: () => void;
@@ -52,6 +81,7 @@ export function SubmitSheet({
           </p>
         </div>
       </motion.div>
+      <ConfirmationRow c={confirmation} />
 
       <div className="mt-4 grid gap-2">
         {wa && (

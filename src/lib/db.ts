@@ -88,6 +88,42 @@ export interface Application {
   seconds: number;
   createdAt: number;
   demo?: boolean;
+  /** Proof the applicant confirmed the read-back by voice (encrypted with the rest of the record). */
+  confirmation?: StoredConfirmation;
+}
+
+export interface StoredConfirmation {
+  at: number;
+  lang: string;
+  transcript: string;
+  readbackText: string;
+  /** SHA-256 hex of readbackText. */
+  readbackHash: string;
+  /** Recorded confirmation audio, base64, with its MIME type. */
+  audio?: { mime: string; base64: string };
+}
+
+/** Blob → base64 (for storing small recordings inside the encrypted record). */
+export async function blobToBase64(b: Blob): Promise<string> {
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/** Stored confirmation audio → playable object URL (caller revokes). */
+export function confirmationAudioUrl(c: StoredConfirmation | undefined): string | null {
+  if (!c?.audio) return null;
+  const bin = atob(c.audio.base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: c.audio.mime }));
+}
+
+/** SHA-256 hex of a string. */
+export async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(d), (x) => x.toString(16).padStart(2, "0")).join("");
 }
 
 class KioskDB extends Dexie {

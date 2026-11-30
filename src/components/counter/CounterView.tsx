@@ -17,7 +17,7 @@ import { LanguagePicker, DetectedChip } from "./LanguagePicker";
 import { useVoice, voiceSupport } from "@/lib/voice/useVoice";
 import { prefetchLines, sayOnce, speakLines, type SpeakHandle } from "@/lib/voice/speak";
 import { engineName, getProviders, readDocument, refine, type Providers } from "@/lib/api";
-import { listVocab, logEvent, saveApplication, saveHousehold, saveMember, type Member } from "@/lib/db";
+import { blobToBase64, listVocab, logEvent, saveApplication, saveHousehold, saveMember, sha256Hex, type Member, type StoredConfirmation } from "@/lib/db";
 import { Button, Dialog, Kbd } from "../ui";
 import { CopilotPill, type PillMode } from "./CopilotPill";
 import { FieldCard } from "./FieldCard";
@@ -75,6 +75,8 @@ export function CounterView() {
   const [lastMs, setLastMs] = useState<number | null>(null);
   const [mobileView, setMobileView] = useState<"copilot" | "portal">("copilot");
   const speakRef = useRef<SpeakHandle | null>(null);
+  const readbackTextRef = useRef("");
+  const readbackLangRef = useRef<string | null>(null);
   const confirmModeRef = useRef(false);
   const support = useMemo(() => (typeof window === "undefined" ? { recognition: true, mic: true } : voiceSupport()), []);
 
@@ -105,6 +107,15 @@ export function CounterView() {
         const ans = confirmIn(r.transcript, lang);
         if (ans === "yes") {
           s.setConfirmed(true);
+          // Keep proof: what was read, what they said, when, and the recording (small clips only).
+          const readbackText = readbackTextRef.current;
+          void (async () => {
+            const readbackHash = readbackText ? await sha256Hex(readbackText) : "";
+            const audio = r.audio && r.audio.size > 0 && r.audio.size <= 300_000 ? r.audio : undefined;
+            if (useSession.getState().confirmed) {
+              useSession.getState().setConfirmation({ at: Date.now(), lang: readbackLangRef.current ?? lang, transcript: r.transcript.trim(), readbackText, readbackHash, audio });
+            }
+          })();
           setDoneText(phrase(lang, "confirmed"));
           setPillMode("done");
           s.toast("Applicant confirmed the read-back", "ok");
@@ -404,6 +415,8 @@ export function CounterView() {
     if (voice.state === "listening") void voice.stop();
     setReading(true);
     void logEvent("readback_started");
+    readbackTextRef.current = lines.map((l) => l.text).join("\n");
+    readbackLangRef.current = lang;
     const h = speakLines(
       lines.map((l) => l.text),
       (i) => {
@@ -471,7 +484,12 @@ export function CounterView() {
       if (e.origin !== window.location.origin || e.data?.type !== "kc-portal-submitted") return;
       const st = useSession.getState();
       const seconds = Math.round((Date.now() - st.startedAt) / 1000);
+      const c = st.confirmed ? st.confirmation : null;
+      const confirmation: StoredConfirmation | undefined = c
+        ? { at: c.at, lang: c.lang, transcript: c.transcript, readbackText: c.readbackText, readbackHash: c.readbackHash, audio: c.audio ? { mime: c.audio.type || "audio/webm", base64: await blobToBase64(c.audio) } : undefined }
+        : undefined;
       await saveApplication({
+        confirmation,
         memberId: st.memberId ?? "",
         memberName: st.fields.name?.value ?? "Applicant",
         recipeId: st.recipeId,
@@ -879,6 +897,7 @@ export function CounterView() {
           fields={s.fields}
           documents={s.documents}
           seconds={submitted.seconds}
+          confirmation={s.confirmed ? s.confirmation : null}
           alreadyInVault={!!s.memberId}
           onSaveFamily={saveFamily}
           onNext={() => {

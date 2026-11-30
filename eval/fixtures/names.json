@@ -1,0 +1,22 @@
+[
+  {"a":"Kamla Bai Verma","b":"Kamlabai Verma","expect":"variant"},
+  {"a":"Kamlabai Verma","b":"kamlabai  verma","expect":"same"},
+  {"a":"Mohd Arif Khan","b":"Mohammad Arif Khan","expect":"variant"},
+  {"a":"Smt. Sunita Devi","b":"Sunita Devi","expect":"variant"},
+  {"a":"R. K. Sharma","b":"Ram Kumar Sharma","expect":"variant"},
+  {"a":"Laxmi Bai","b":"Lakshmi Bai","expect":"variant"},
+  {"a":"Ramesh Kumar","b":"Suresh Kumar","expect":"different"},
+  {"a":"Pooja Yadav","b":"Pooja Sharma","expect":"different"},
+  {"a":"Shankar Lal Verma","b":"Shankarlal Verma","expect":"variant"},
+  {"a":"S/o Ramprasad Yadav","b":"Ramprasad Yadav","expect":"variant"},
+  {"a":"Geeta Bairagi","b":"Gita Bairagi","expect":"variant"},
+  {"a":"Rajesh Patel","b":"Rajesh Patil","expect":"different"},
+  {"a":"Sita Devi","b":"Sita Debi","expect":"variant"},
+  {"a":"Mohan Lal","b":"Mohanlal","expect":"variant"},
+  {"a":"Ram Kumar Sharma","b":"Ram Sharma","expect":"variant"},
+  {"a":"Anil Kumar","b":"Kumar Anil","expect":"variant"},
+  {"a":"Kumari Pooja Yadav","b":"Pooja Yadav","expect":"variant"},
+  {"a":"Mohammed Salim","b":"Md. Saleem","expect":"variant"},
+  {"a":"Sunita Malviya","b":"Anita Malviya","expect":"different"},
+  {"a":"Kishore Patel","b":"Kishor Patel","expect":"variant"}
+]
