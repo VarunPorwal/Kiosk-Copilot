@@ -12,7 +12,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:3000';
   await p.keyboard.press('a'); await p.getByText('Demo card (synthetic)').click(); await p.waitForTimeout(800);
   await p.getByText(/counter conversation/).click(); await p.waitForTimeout(12000);
   await p.getByRole('button', { name: /आधार वाली स्पेलिंग/ }).click(); await p.waitForTimeout(400);
-  await p.locator('button[title^="Send to the Chrome side panel"]').click(); await p.waitForTimeout(1200);
+  await p.waitForTimeout(1500); // auto-sync, no click
   const stored = await sw.evaluate(async () => (await chrome.storage.session.get('applicant')).applicant);
   console.log('handoff stored:', stored ? `${stored.name}, ${stored.fields.length} fields` : 'NONE');
   const src = require('fs').readFileSync(ext + '/sidepanel.js', 'utf8');

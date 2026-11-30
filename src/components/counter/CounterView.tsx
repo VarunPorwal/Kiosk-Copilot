@@ -354,7 +354,7 @@ export function CounterView() {
     return () => clearInterval(t);
   }, []);
 
-  const sendToExtension = useCallback(() => {
+  const sendToExtension = useCallback((silent = false) => {
     const st = useSession.getState();
     const fields = recipe.fields
       .filter((def) => st.fields[def.key]?.value)
@@ -374,8 +374,16 @@ export function CounterView() {
       });
     window.postMessage({ type: "kc-handoff", applicant: { name: st.fields.name?.value ?? "Applicant", service: recipe.title.en, fields } }, window.location.origin);
     void logEvent("extension_handoff", { fields: fields.length });
-    s.toast(`${fields.length} fields sent to the side panel — open your portal tab and click Fill`, "ok");
+    if (!silent) s.toast(`${fields.length} fields sent to the side panel — open your portal tab and click Fill`, "ok");
   }, [recipe, s]);
+
+  // Keep the Chrome extension in sync automatically: clicking its icon always shows the current applicant.
+  const fieldsForSync = s.fields;
+  useEffect(() => {
+    if (!hasExtension || !Object.keys(fieldsForSync).length) return;
+    const t = setTimeout(() => sendToExtension(true), 600);
+    return () => clearTimeout(t);
+  }, [hasExtension, fieldsForSync, sendToExtension]);
 
   // ---------- Guard fixes ----------
   const onFix = useCallback(
@@ -841,8 +849,8 @@ export function CounterView() {
               {filledCount}/{recipe.fields.length} <span className="hindi">भरे</span>
             </div>
             {hasExtension && (
-              <Button variant="ghost" size="sm" onClick={sendToExtension} disabled={filledCount === 0} title="Send to the Chrome side panel to fill any portal">
-                <PanelRight size={15} />
+              <Button variant="ghost" size="sm" onClick={() => sendToExtension()} disabled={filledCount === 0} title="Send to the Chrome side panel to fill any portal">
+                <PanelRight size={15} /> <span className="text-[12.5px]">Extension synced</span>
               </Button>
             )}
             <Button onClick={startReadback} disabled={filledCount === 0} aria-label="Read back">

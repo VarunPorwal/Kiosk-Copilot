@@ -18,7 +18,7 @@ function render() {
   main.textContent = "";
   if (!applicant || !applicant.fields?.length) {
     main.append(
-      el("div", { class: "empty" }, el("b", {}, "No applicant yet"), "In the Kiosk Copilot counter, click “Send to extension” after capturing the applicant's details."),
+      el("div", { class: "empty" }, el("b", {}, "No applicant yet"), "Open the Kiosk Copilot counter (reload it once after installing) and capture an applicant — their fields appear here automatically."),
     );
     fillBtn.disabled = true;
     ageEl.textContent = "";
