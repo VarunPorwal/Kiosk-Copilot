@@ -136,7 +136,8 @@ function nameStyle(latin: string): string {
     .replace(/ee(?=.)/g, "i")
     .replace(/ee$/g, "i")
     .replace(/oo/g, "u")
-    .replace(/w/g, "v");
+    .replace(/w/g, "v")
+    .replace(/iy$/g, "iya");
 }
 
 export function transliterateWord(word: string, style: "name" | "plain" = "plain"): string {
