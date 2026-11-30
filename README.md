@@ -4,8 +4,8 @@
 
 The operator asks, the applicant answers in their own language, fields fill live, Rejection Guard catches mistakes before Submit, the applicant confirms a read-back in their language, and one click fills the portal. A human always submits.
 
-- **Live demo:** _add Vercel link_
-- **Video:** _add YouTube link_
+- **Live demo:** https://kiosk-copilot.vercel.app
+- **Video:** https://youtu.be/eBlpDoo2avY
 - **Product doc:** idea, features, submission plan and finale build (shared separately)
 
 ![Landing](docs/screenshots/landing.jpg)

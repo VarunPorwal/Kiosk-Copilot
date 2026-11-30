@@ -8,14 +8,14 @@ Generated 2026-11-30 by `npm run eval`.
 
 | Language | Utterances | Fields expected | Correct | Accuracy |
 | --- | --- | --- | --- | --- |
-| Hindi | 16 | 27 | 26 | 96% |
+| Hindi | 16 | 27 | 27 | 100% |
 | English | 5 | 12 | 12 | 100% |
 | Marathi | 3 | 6 | 6 | 100% |
 | Bengali | 3 | 6 | 6 | 100% |
 | Tamil | 3 | 6 | 6 | 100% |
 | Telugu | 3 | 5 | 5 | 100% |
-| Gujarati | 3 | 5 | 4 | 80% |
-| **All** | **36** | **67** | **65** | **97%** |
+| Gujarati | 3 | 5 | 5 | 100% |
+| **All** | **36** | **67** | **67** | **100%** |
 
 ## Name matcher (same / variant / different)
 
@@ -25,5 +25,4 @@ Generated 2026-11-30 by `npm run eval`.
 
 ## Misses
 
-- mobile digit by digit in words · mobile: expected "9827041563", got "—"
-- income · annualIncome: expected "25000", got "1000"
+- none

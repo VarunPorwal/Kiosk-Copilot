@@ -8,6 +8,7 @@ import { buildReadback, parseConfirmation, speakDate } from "../../src/core/read
 import { suggestSchemes } from "../../src/core/eligibility";
 import { jaroWinkler } from "../../src/core/rules/similarity";
 import type { FieldMap } from "../../src/core/types";
+import { parseNumberTokens, isNumberWord } from "../../src/core/text/numbers";
 
 const fm = (o: Record<string, string>, source: "voice" | "aadhaar" = "voice"): FieldMap =>
   Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value, source, confidence: 0.9, updatedAt: 0 }]));
@@ -165,5 +166,24 @@ describe("merging and read-back", () => {
   test("eligibility advisor suggests schemes", () => {
     const s = suggestSchemes(fm({ dob: "1960-01-01", annualIncome: "40000", category: "OBC" }), []);
     expect(s.map((x) => x.recipe.id)).toContain("old-age-pension");
+  });
+});
+
+describe("number words", () => {
+  test("saat is 7 and saath is 60, in Latin and Devanagari", () => {
+    expect(parseNumberTokens(["saat"])).toBe(7);
+    expect(parseNumberTokens(["सात"])).toBe(7);
+    expect(parseNumberTokens(["saath"])).toBe(60);
+    expect(parseNumberTokens(["साठ"])).toBe(60);
+  });
+  test("mobile dictated digit by digit in Hindi words", () => {
+    const r = extractFields("मोबाइल नौ आठ दो सात शून्य चार एक पाँच छह तीन", { allowed: allowedFor(pension) });
+    expect(r.fields.mobile?.value).toBe("9827041563");
+  });
+  test("'no' is not the digit 9", () => {
+    expect(isNumberWord("no")).toBe(false);
+  });
+  test("Gujarati pachis spelling", () => {
+    expect(parseNumberTokens(["પચીસ", "હજાર"])).toBe(25000);
   });
 });

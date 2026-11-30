@@ -24,7 +24,7 @@ export function canon(word: string): string {
 }
 
 const UNITS_1_100: string[][] = [
-  [], ["ek"], ["do"], ["teen", "tin"], ["char", "chaar"], ["panch", "paanch"], ["chhah", "chhe", "chah", "che"], ["saat", "sat"], ["aath", "ath"], ["nau", "no"], ["das", "dus"],
+  [], ["ek"], ["do"], ["teen", "tin"], ["char", "chaar"], ["panch", "paanch"], ["chhah", "chhe", "chah", "che"], ["saat", "sat"], ["aath", "ath"], ["nau"], ["das", "dus"],
   ["gyarah", "gyara"], ["barah", "bara"], ["terah", "tera"], ["chaudah", "chauda"], ["pandrah", "pandra"], ["solah", "sola"], ["satrah", "satra"], ["atharah", "athara"], ["unnis", "unnees"], ["bees", "bis"],
   ["ikkis", "ikkees"], ["bais", "baees"], ["teis", "tees"], ["chaubis", "chaubees"], ["pachchis", "pachees", "pachchees"], ["chhabbis", "chhabbees"], ["sattais", "sattaees"], ["atthais", "athaees"], ["untis", "untees"], ["tees", "tis"],
   ["ikattis", "iktees"], ["battis", "battees"], ["taintis", "taitees"], ["chautis", "chauntees"], ["paintis", "paintees"], ["chhattis", "chhattees"], ["saintis", "saintees"], ["artis", "adtees"], ["untalis", "untaalees"], ["chalis", "chaalees"],
@@ -77,7 +77,7 @@ const INDIC_SMALL: [number, string[]][] = [
   [20, ["ఇరవై"]], [30, ["ముప్పై"]], [40, ["నలభై"]], [50, ["యాభై"]], [60, ["అరవై"]], [70, ["డెబ్బై"]], [80, ["ఎనభై"]], [90, ["తొంభై"]],
   // Gujarati
   [1, ["એક"]], [2, ["બે"]], [3, ["ત્રણ"]], [4, ["ચાર"]], [5, ["પાંચ"]], [6, ["છ"]], [7, ["સાત"]], [8, ["આઠ"]], [9, ["નવ"]], [10, ["દસ"]],
-  [20, ["વીસ"]], [25, ["પચ્ચીસ"]], [30, ["ત્રીસ"]], [40, ["ચાલીસ"]], [50, ["પચાસ"]], [60, ["સાઈઠ", "સાઠ"]], [70, ["સિત્તેર"]], [80, ["એંસી"]], [90, ["નેવું"]],
+  [20, ["વીસ"]], [25, ["પચ્ચીસ", "પચીસ"]], [30, ["ત્રીસ"]], [40, ["ચાલીસ"]], [50, ["પચાસ"]], [60, ["સાઈઠ", "સાઠ"]], [70, ["સિત્તેર"]], [80, ["એંસી"]], [90, ["નેવું"]],
   // Kannada
   [1, ["ಒಂದು"]], [2, ["ಎರಡು"]], [3, ["ಮೂರು"]], [4, ["ನಾಲ್ಕು"]], [5, ["ಐದು"]], [6, ["ಆರು"]], [7, ["ಏಳು"]], [8, ["ಎಂಟು"]], [9, ["ಒಂಬತ್ತು"]], [10, ["ಹತ್ತು"]],
   [20, ["ಇಪ್ಪತ್ತು"]], [30, ["ಮೂವತ್ತು"]], [40, ["ನಲವತ್ತು"]], [50, ["ಐವತ್ತು"]], [60, ["ಅರವತ್ತು"]], [70, ["ಎಪ್ಪತ್ತು"]], [80, ["ಎಂಬತ್ತು"]], [90, ["ತೊಂಬತ್ತು"]],
@@ -118,8 +118,17 @@ for (const [n, words] of INDIC_MULT)
     else if (!MULTIPLIERS.has(canon(k))) MULTIPLIERS.set(canon(k), n);
   }
 
+/**
+ * Words whose canonical forms collide: canon() folds "th" -> "t", so "saat" (7)
+ * and "saath" (60) both become "sat". Matched exactly, before canon().
+ */
+const EXACT_SMALL = new Map<string, number>([
+  ["saat", 7], ["sat", 7], ["सात", 7],
+  ["saath", 60], ["sath", 60], ["साठ", 60],
+]);
+
 function smallValue(t: string): number | undefined {
-  return RAW_SMALL.get(t.normalize("NFC")) ?? (hasNonDevanagariIndic(t) ? undefined : SMALL.get(canon(t)));
+  return EXACT_SMALL.get(t.normalize("NFC").toLowerCase()) ?? RAW_SMALL.get(t.normalize("NFC")) ?? (hasNonDevanagariIndic(t) ? undefined : SMALL.get(canon(t)));
 }
 function multValue(t: string): number | undefined {
   return RAW_MULT.get(t.normalize("NFC")) ?? (hasNonDevanagariIndic(t) ? undefined : MULTIPLIERS.get(canon(t)));
