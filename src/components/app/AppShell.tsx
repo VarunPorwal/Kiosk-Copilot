@@ -104,9 +104,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Tooltip.Trigger asChild>
                   <Link href={href} aria-label={label} className={cn("relative grid size-11 place-items-center rounded-[14px] text-ink-muted transition-colors hover:bg-surface hover:text-ink", active && "text-ink hover:text-ink")}>
                     {active && (
-                      <motion.span layoutId="nav-active" className="absolute inset-0 rounded-[14px] border border-line bg-surface shadow-[0_1px_2px_rgba(26,23,20,0.06),0_4px_12px_rgba(26,23,20,0.05)]" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
+                      <motion.span layoutId="nav-active" className="absolute inset-0 rounded-[14px] border-[1.5px] border-ink bg-lav shadow-[0_2px_0_var(--ink)]" transition={{ type: "spring", stiffness: 500, damping: 38 }} />
                     )}
-                    {active && <motion.span layoutId="nav-bar" className="absolute -left-[14px] top-2.5 h-6 w-[3px] rounded-full bg-voice" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                    {active && <motion.span layoutId="nav-bar" className="absolute -left-[14px] top-2.5 h-6 w-[3px] rounded-full bg-brand" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                     <Icon size={19} strokeWidth={active ? 2.1 : 1.75} className="relative" />
                   </Link>
                 </Tooltip.Trigger>

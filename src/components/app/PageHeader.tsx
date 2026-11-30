@@ -6,7 +6,7 @@ export function PageHeader({ hi, en, sub, children }: { hi: string; en: string; 
           <span className="hindi font-[500]" style={{ fontFamily: "var(--font-serif)" }}>
             {hi}
           </span>{" "}
-          <span className="italic text-ink-muted">{en}</span>
+          <em className="text-ink-muted">{en}</em>
         </h1>
         {sub && <p className="mt-2 max-w-2xl text-[14px] text-ink-muted">{sub}</p>}
       </div>

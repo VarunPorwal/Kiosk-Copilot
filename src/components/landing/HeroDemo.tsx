@@ -96,12 +96,43 @@ export function HeroDemo() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const filled = Object.keys(values).length;
   return (
-    <div className="relative mx-auto w-full max-w-[560px]">
-      <div className="rounded-[24px] border border-line bg-surface p-5 shadow-float">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <span className="hindi text-[13px] font-semibold">वृद्धावस्था पेंशन · आवेदन</span>
-          <div className="flex rounded-full border border-line bg-surface-2 p-0.5" role="tablist" aria-label="Demo language">
+    <div className="relative mx-auto w-full max-w-[620px]">
+      {/* Floating annotation tags around the live card */}
+      <AnimatePresence>
+        {filled > 0 && (
+          <motion.span
+            key="tag-lang"
+            initial={{ opacity: 0, y: 6, rotate: -4 }}
+            animate={{ opacity: 1, y: 0, rotate: -4 }}
+            exit={{ opacity: 0 }}
+            className="tc absolute -left-3 -top-4 z-10 hidden rounded-md bg-ink px-2 py-1 text-paper shadow-float sm:block lg:-left-16"
+          >
+            ↳ Language detected · <span className={cn("normal-case", scriptClass(lang))}>{getLanguage(lang).native}</span>
+          </motion.span>
+        )}
+        {filled >= 3 && (
+          <motion.span
+            key="tag-fill"
+            initial={{ opacity: 0, y: 6, rotate: -3 }}
+            animate={{ opacity: 1, y: 0, rotate: -3 }}
+            exit={{ opacity: 0 }}
+            className="tc absolute -right-2 -bottom-3 z-10 hidden rounded-md border-[1.5px] border-ink bg-lav px-2 py-1 text-ink shadow-float sm:block lg:-right-10"
+          >
+            {filled} fields filled while speaking
+          </motion.span>
+        )}
+      </AnimatePresence>
+
+      <div className="overflow-hidden rounded-[22px] border-[1.5px] border-ink bg-surface shadow-[0_40px_80px_-40px_rgba(21,18,15,0.45),0_2px_8px_rgba(21,18,15,0.06)]">
+        {/* Window bar: recording state + timecode */}
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-2/60 px-4 py-2.5">
+          <span className="tc flex items-center gap-2 text-ink-muted">
+            <span className={cn("size-2 rounded-full", mode === "listening" ? "kc-blink bg-[#e5484d]" : "bg-ink-faint")} />
+            {mode === "listening" ? "REC" : "LIVE"} · 00:{String(Math.min(59, voice.elapsed)).padStart(2, "0")}
+          </span>
+          <div className="flex rounded-full border border-line bg-surface p-0.5" role="tablist" aria-label="Demo language">
             {DEMO_LANGS.map((l) => (
               <button
                 key={l}
@@ -111,37 +142,49 @@ export function HeroDemo() {
                   setLang(l);
                   void playScript(l);
                 }}
-                className={cn("relative rounded-full px-2.5 py-1 text-[12px] font-medium", scriptClass(l), l === lang ? "text-ink" : "text-ink-muted hover:text-ink")}
+                className={cn("relative rounded-full px-2.5 py-1 text-[12px] font-medium", scriptClass(l), l === lang ? "text-paper" : "text-ink-muted hover:text-ink")}
               >
-                {l === lang && <motion.span layoutId="hero-lang" className="absolute inset-0 rounded-full bg-surface shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                {l === lang && <motion.span layoutId="hero-lang" className="absolute inset-0 rounded-full bg-ink" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
                 <span className="relative">{getLanguage(l).native}</span>
               </button>
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {FIELDS.map((f) => (
-            <div key={f.key} className={cn("rounded-[12px] border px-3 py-2 transition-colors duration-300", values[f.key] ? "border-ok/40 bg-ok-soft/50" : "border-line")}>
-              <p className="text-[11px] text-ink-muted">
-                <span className="hindi">{f.hi}</span> · {f.en}
-              </p>
-              <AnimatePresence mode="wait">
-                <motion.p key={values[f.key] ?? "empty"} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} className="truncate text-[15px] font-medium">
-                  {values[f.key] ? (f.key === "annualIncome" && /^\d+$/.test(values[f.key]) ? `₹ ${Number(values[f.key]).toLocaleString("en-IN")}` : values[f.key]) : <span className="text-ink-faint">—</span>}
-                </motion.p>
-              </AnimatePresence>
-            </div>
-          ))}
+
+        <div className="p-5 sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <span className="hindi text-[17px] font-semibold tracking-tight">वृद्धावस्था पेंशन · आवेदन</span>
+            <span className="tc hidden text-ink-faint sm:inline">Form 04 / Pension</span>
+          </div>
+          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+            {FIELDS.map((f, n) => (
+              <div key={f.key} className={cn("relative border-b py-2.5 transition-colors duration-300", values[f.key] ? "border-ok" : "border-line")}>
+                <p className="flex items-center gap-1.5 text-[11.5px] text-ink-muted">
+                  <span className="tc text-ink-faint">{String(n + 1).padStart(2, "0")}</span>
+                  <span className="hindi">{f.hi}</span> · {f.en}
+                  {values[f.key] && <span className="ml-auto size-1.5 rounded-full bg-ok" />}
+                </p>
+                <AnimatePresence mode="wait">
+                  <motion.p key={values[f.key] ?? "empty"} initial={{ opacity: 0, y: 4, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} className="mt-0.5 truncate text-[17px] font-medium tracking-tight">
+                    {values[f.key] ? (f.key === "annualIncome" && /^\d+$/.test(values[f.key]) ? `₹ ${Number(values[f.key]).toLocaleString("en-IN")}` : values[f.key]) : <span className="text-ink-faint/60">—</span>}
+                  </motion.p>
+                </AnimatePresence>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="mt-3 min-h-[48px] rounded-[12px] bg-surface-2 px-3 py-2">
-          <p className={cn("line-clamp-2 text-[13.5px] text-ink-muted", scriptClass(detectScriptLanguage(caption) ?? lang))}>{caption || SCRIPTS[lang].hint}</p>
+
+        {/* Transcript strip */}
+        <div className="bg-ink px-5 py-4 text-paper sm:px-6">
+          <p className="tc mb-1.5 text-paper/45">Applicant says</p>
+          <p className={cn("line-clamp-2 min-h-[44px] text-[14.5px] leading-snug text-paper/90", scriptClass(detectScriptLanguage(caption) ?? lang))}>{caption || SCRIPTS[lang].hint}</p>
+          <p className="tc mt-2 text-right text-paper/40">{engine ? `refined by ${engine === "gemini" ? "Gemini" : "Claude"}` : "runs in your browser"}</p>
         </div>
-        <p className="mt-2 text-right text-[11px] text-ink-faint">{engine ? `live · refined by ${engine === "gemini" ? "Gemini" : "Claude"}` : "live · runs in your browser"}</p>
       </div>
-      <div className="mt-5 flex flex-col items-center gap-2">
+      <div className="mt-6 flex flex-col items-center gap-2.5">
         <CopilotPill mode={mode} elapsed={voice.elapsed} readLevels={voice.readLevels} onPress={() => (hasVoice ? (voice.state === "listening" ? void voice.stop() : void voice.start()) : void playScript())} doneText={`${Object.keys(values).length} जानकारी भरी`} />
-        <button onClick={() => void playScript()} className="text-[12px] text-ink-muted underline decoration-dotted underline-offset-4 hover:text-ink">
-          Replay the {getLanguage(lang).english} sample
+        <button onClick={() => void playScript()} className="tc text-ink-muted underline decoration-dotted underline-offset-4 hover:text-ink">
+          ↻ Replay the {getLanguage(lang).english} sample
         </button>
       </div>
     </div>
