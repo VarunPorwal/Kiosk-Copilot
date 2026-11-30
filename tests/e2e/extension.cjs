@@ -6,7 +6,6 @@ const BASE = process.env.BASE_URL || 'http://localhost:3000';
   const ctx = await chromium.launchPersistentContext('', { headless: false, args: ['--headless=new', `--disable-extensions-except=${ext}`, `--load-extension=${ext}`], viewport: { width: 1440, height: 900 } });
   let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent('serviceworker');
   const p = await ctx.newPage();
-  await p.addInitScript(() => localStorage.setItem('kc-prefs', JSON.stringify({ onboarded: true, counterName: 'Test', lockMinutes: 10 })));
   await p.goto(BASE + '/app', { waitUntil: 'networkidle' });
   await p.waitForTimeout(2000);
   console.log('extension detected by app:', await p.evaluate(() => document.documentElement.dataset.kcExtension));
